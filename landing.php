@@ -195,7 +195,7 @@ figcaption{margin-top:20px}
 <div class="tv-head"><img src="/assets/img/brand_full.png" alt="Dreamania Player"><span>VIP</span><span>MAC · XX:XX:XX:XX:XX:XX</span><span>Licence à vie</span><span>Playlist · Démo</span></div>
 <div class="tiles">
 <?php foreach ($tiles as $key=>[$label,$subtitle,$detail]): ?>
-<button style="--photo:url('/assets/img/card_photo_<?= $key ?>.jpg')" data-detail="<?= $esc($detail) ?>" aria-pressed="<?= $key==='live'?'true':'false' ?>"><strong><?= $label ?></strong><span><?= $subtitle ?></span></button>
+<button style="--photo:url('/assets/img/card_photo_<?= $key ?>.jpg?v=14')" data-detail="<?= $esc($detail) ?>" aria-pressed="<?= $key==='live'?'true':'false' ?>"><strong><?= $label ?></strong><span><?= $subtitle ?></span></button>
 <?php endforeach; ?>
 </div>
 <div class="tv-nav"><span>Recherche</span><span>Matchs</span><span>Playlists</span><span>Actualiser</span><span>Réglages</span></div>
