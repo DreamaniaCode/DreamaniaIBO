@@ -94,22 +94,24 @@ p{max-width:60ch}
 .lead{font-size:clamp(17px,1.35vw,20px);max-width:42ch}
 .actions{gap:12px;margin:30px 0 18px}
 .copy{color:var(--cyan);padding:6px;font-weight:700;letter-spacing:.06em}
-.tv{position:relative;background:#081323;border:5px solid #090b11;outline:1px solid #9cacc8;border-radius:10px;aspect-ratio:16/9;box-shadow:0 28px 40px #0009,0 0 45px #462bff45;display:flex;flex-direction:column;gap:1.5cqw;padding:1.7cqw;font-size:1.25cqw;color:white}
+.tv{position:relative;background:linear-gradient(#02071969,#03061842,#030618a5),url('/assets/img/aurora.jpg') center/100% 100%;border:5px solid #090b11;outline:1px solid #9cacc8;border-radius:10px;aspect-ratio:16/9;box-shadow:0 28px 40px #0009,0 0 45px #462bff45;display:flex;flex-direction:column;gap:1.5cqw;padding:2.3cqw;font-size:1.25cqw;color:white}
 .tv:before,.tv:after{content:"";position:absolute;top:101%;width:11%;height:4%;background:linear-gradient(#768194,#191928);transform:skew(-52deg);left:10%;border-radius:2px}
 .tv:after{left:auto;right:10%;transform:skew(52deg)}
 figure{min-width:0;container-type:inline-size}
 .tv-head,.tv-nav,.tiles{display:flex;align-items:center;justify-content:space-between;gap:1cqw}
 .tv-head img{width:16%;height:auto}
-.tv-head span,.tv-nav span{background:#171e36;border-radius:1cqw;padding:.7cqw 1cqw;white-space:nowrap}
-.tv-head span:nth-child(even),.tv-nav span:nth-child(even){color:#ffcc72}
-.tv-nav span{flex:1;text-align:center;font-size:1.45cqw}
+.tv-head span,.tv-nav span{background:#090c20bb;border-radius:1cqw;padding:.7cqw 1cqw;white-space:nowrap}
+.tv-head span:nth-child(even){color:#ffcc72}
+.tv-nav span{flex:1;text-align:center;font-size:1.45cqw;background:linear-gradient(#38435dbf,#101527ce)}
 .tiles{align-items:stretch;flex:1}
 .tiles button{flex:1.05;min-width:0;background:linear-gradient(transparent 32%,#040917ed),var(--photo) center/cover;border-radius:1.6cqw;display:flex;flex-direction:column;justify-content:end;align-items:start;padding:1.1cqw;text-align:left;line-height:1.2;gap:.6cqw}
 .tiles button:first-child{flex:1.65;font-size:1.25em}
 .tiles button:nth-child(n+4){flex:.8}
 .tiles strong{font-size:1.65em}
 .tiles button span{font-size:1.24cqw;color:#cfdcea;min-height:3.2cqw}
-.tiles button:is(:hover,[aria-pressed=true]){outline:.35cqw solid #65f4dc;color:white}
+.tiles button{color:white;text-shadow:0 1px 4px #020519}
+.tiles button[aria-pressed=true]{transform:scale(1.025)}
+.tiles button:is(:focus-visible,:active,.moving){outline:.25cqw solid #39eaff}
 .tv-version{text-align:center;color:#c8cce4}
 figcaption{text-align:center;min-height:3em;margin-top:30px;color:white;font-size:14px;text-shadow:0 1px 5px black}
 .shortcut{display:flex;flex-direction:column;gap:8px;padding:24px;border:1px solid #353968;border-radius:18px;background:radial-gradient(circle at top right,#45247e66,transparent 70%),#10102b}
@@ -261,8 +263,12 @@ figcaption{margin-top:20px}
 </dialog>
 <script>
 const choices = [...document.querySelectorAll('[data-detail]')];
+let outlineTimer;
 choices.forEach((button, index) => {
     button.onclick = () => {
+        clearTimeout(outlineTimer);
+        choices.forEach(item => item.classList.toggle('moving', item === button));
+        outlineTimer = setTimeout(() => button.classList.remove('moving'), 2000);
         choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
         document.querySelector('figcaption').textContent = button.dataset.detail;
     };
