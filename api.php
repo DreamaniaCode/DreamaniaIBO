@@ -21,6 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 // 1. Determine incoming action
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '';
 $action = $_GET['action'] ?? '';
+if (str_starts_with(rawurldecode($uri), '/data/playlists/')) {
+    $action = 'stream_playlist';
+    $_GET['file'] = basename(rawurldecode($uri));
+}
 
 if (str_ends_with($uri, '/download') || str_ends_with($uri, '/7454701') || str_ends_with($uri, '/app.apk') || str_ends_with($uri, '/DreamaniaPlayer.apk') || str_ends_with($uri, '/DreamaniaIBOPro.apk') || $action === 'download_apk') {
     handleDownloadApk();
@@ -81,7 +85,23 @@ if (str_ends_with($uri, '/download') || str_ends_with($uri, '/7454701') || str_e
 } elseif ($action === 'stream_playlist') {
     $file = basename($_GET['file'] ?? '');
     $path = __DIR__ . '/data/playlists/' . $file;
-    if (!empty($file) && file_exists($path)) {
+    header('Cache-Control: no-store');
+    if (preg_match('/^[a-zA-Z0-9_-]+\.m3u8?$/iD', $file) && is_file($path)) {
+        $stmt = DB::getConnection()->prepare("SELECT d.*, p.url FROM playlists p JOIN devices d ON d.id = p.device_id WHERE p.url LIKE ?");
+        $stmt->execute(['%/' . $file]);
+        $available = false;
+        foreach ($stmt as $owner) {
+            if (parse_url($owner['url'], PHP_URL_PATH) !== '/data/playlists/' . $file) continue;
+            if (DB::isDeviceExpiredOrDisabled($owner)['restricted']) {
+                $available = false;
+                break;
+            }
+            $available = true;
+        }
+        if (!$available) {
+            http_response_code(403);
+            exit('Playlist indisponible.');
+        }
         header('Content-Type: audio/x-mpegurl; charset=utf-8');
         header('Content-Length: ' . filesize($path));
         readfile($path);
@@ -290,7 +310,7 @@ function handleGitPull(): void {
         @opcache_reset();
     }
     // Auto-update app_version setting to latest release
-    DB::setSetting('app_version', '1.2.7');
+    DB::setSetting('app_version', '1.2.8');
 
     echo json_encode([
         'status' => true,
@@ -373,23 +393,29 @@ function handleAuthenticate(): void {
     $isPaid     = (bool)$device['is_paid'];
     $parentCode = $device['parent_control'] ?? '0000';
 
+    // Enforce expiry, block, and soft-delete status on server side
+    $access = DB::isDeviceExpiredOrDisabled($device);
+    /* Expiration is evaluated on every request. */
+    header('Cache-Control: no-store');
+
     DB::recordLineActivity($macAddress, null, null, 'handshake');
 
-    // Fetch playlists assigned to this MAC
-    $playlistsDb = DB::getPlaylistsForDevice($macAddress);
+    // Only serve playlists if the account is active & valid (never serve playlists to expired/blocked/deleted clients)
     $urls = [];
-
-    foreach ($playlistsDb as $p) {
-        $urls[] = [
-            'id'           => (string)$p['id'],
-            'name'         => !empty(trim((string)($p['name'] ?? ''))) ? trim((string)$p['name']) : ('Playlist #' . $p['id']),
-            'url'          => (string)$p['url'],
-            'type'         => (string)($p['type'] ?? 'm3u'),
-            'username'     => (string)($p['username'] ?? ''),
-            'password'     => (string)($p['password'] ?? ''),
-            'is_protected' => (string)($p['is_protected'] ?? '0'),
-            'expiry'       => (string)($p['expiry'] ?: $expireDate),
-        ];
+    if (!$access['restricted']) {
+        $playlistsDb = DB::getPlaylistsForDevice($macAddress);
+        foreach ($playlistsDb as $p) {
+            $urls[] = [
+                'id'           => (string)$p['id'],
+                'name'         => !empty(trim((string)($p['name'] ?? ''))) ? trim((string)$p['name']) : ('Playlist #' . $p['id']),
+                'url'          => (string)$p['url'],
+                'type'         => (string)($p['type'] ?? 'm3u'),
+                'username'     => (string)($p['username'] ?? ''),
+                'password'     => (string)($p['password'] ?? ''),
+                'is_protected' => (string)($p['is_protected'] ?? '0'),
+                'expiry'       => (string)($p['expiry'] ?: $expireDate),
+            ];
+        }
     }
 
     // Build DNS portals array
@@ -426,13 +452,22 @@ function handleAuthenticate(): void {
     $notifMsg = $notif ? $notif['message'] : ($settings['note_content'] ?? 'Welcome to Dreamania Player!');
     $notifType = $notif ? $notif['type'] : 'info';
 
+    if ($access['restricted']) {
+        $notifTitle = 'Accès suspendu';
+        $notifMsg = $access['reason'];
+        $notifType = 'warning';
+        $portals = [];
+    }
+
     $appInfo = [
         'mac_registered'       => true,
         'mac_address'          => $macAddress,
         'device_key'           => $deviceKey,
         'expire_date'          => $expireDate,
         'is_trial'             => $isTrial,
-        'lock'                 => 0,
+        'lock'                 => $access['restricted'] ? 1 : 0,
+        'account_status'       => $access['status'],
+        'lock_reason'          => $access['reason'],
         'price'                => $settings['price'] ?? '0',
         'note_title'           => $notifTitle,
         'note_content'         => $notifMsg,
@@ -448,7 +483,7 @@ function handleAuthenticate(): void {
         'theme'                => $settings['theme'] ?? 'default',
         'qr_url'               => $settings['qr_url'] ?: "{$baseUrl}/qr.php?text=",
         'subtitle_url'         => $settings['subtitle_url'] ?: $baseUrl,
-        'app_version'          => !empty($settings['app_version']) && version_compare($settings['app_version'], '1.2.7', '>=') ? $settings['app_version'] : '1.2.7',
+        'app_version'          => !empty($settings['app_version']) && version_compare($settings['app_version'], '1.2.8', '>=') ? $settings['app_version'] : '1.2.8',
         'apk_link'             => !empty($settings['apk_link']) ? $settings['apk_link'] : "https://dm.lumineasy.com/download",
         'portals'              => $portals,
         'urls'                 => $urls,
@@ -508,10 +543,30 @@ function handleParentControl(): void {
  * Handle /playlists (returns raw playlist list)
  */
 function handleGetPlaylists(): void {
+    header('Cache-Control: no-store');
     $mac = DB::normalizeMac($_GET['mac'] ?? '');
     if (empty($mac)) {
         echo json_encode(['status' => false, 'message' => 'Missing MAC address']);
         exit;
+    }
+
+    $device = DB::getDeviceByMac($mac);
+    if (!$device) {
+        echo json_encode(['status' => false, 'locked' => true, 'playlists' => []]);
+        exit;
+    }
+    if ($device) {
+        $access = DB::isDeviceExpiredOrDisabled($device);
+        if ($access['restricted']) {
+            echo json_encode([
+                'status'         => false,
+                'locked'         => true,
+                'account_status' => $access['status'],
+                'message'        => $access['reason'],
+                'playlists'      => []
+            ]);
+            exit;
+        }
     }
 
     $playlists = DB::getPlaylistsForDevice($mac);
@@ -526,15 +581,26 @@ function handlePlayerApi(): void {
     $username = $_GET['username'] ?? '';
     $password = $_GET['password'] ?? '';
 
+    header('Cache-Control: no-store');
+    $account = null;
+    if ($username !== '' && $password !== '') {
+        $stmt = DB::getConnection()->prepare('SELECT DISTINCT d.* FROM playlists p JOIN devices d ON d.id = p.device_id WHERE p.username = ? AND p.password = ?');
+        $stmt->execute([$username, $password]);
+        foreach ($stmt as $candidate) {
+            $account = $candidate;
+            if (DB::isDeviceExpiredOrDisabled($candidate)['restricted']) break;
+        }
+    }
+    $access = $account ? DB::isDeviceExpiredOrDisabled($account) : ['restricted' => true, 'status' => 'disabled', 'reason' => 'Compte inconnu'];
     echo json_encode([
         'user_info' => [
             'username'             => $username ?: 'dreamania',
             'password'             => $password ?: 'dreamania',
-            'message'              => 'Dreamania Player Server Active',
-            'auth'                 => 1,
-            'status'               => 'Active',
-            'exp_date'             => '1924991999',
-            'is_trial'             => '0',
+            'message'              => $access['restricted'] ? $access['reason'] : 'Dreamania Player Server Active',
+            'auth'                 => $access['restricted'] ? 0 : 1,
+            'status'               => $access['restricted'] ? ($access['status'] === 'expired' ? 'Expired' : 'Disabled') : 'Active',
+            'exp_date'             => $account ? (string)strtotime($account['expire_date'] . ' 23:59:59') : '0',
+            'is_trial'             => (string)($account['is_trial'] ?? 0),
             'active_cons'          => '1',
             'created_at'           => '1700000000',
             'max_connections'      => '5',

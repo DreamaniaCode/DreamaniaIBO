@@ -143,6 +143,7 @@ class DB {
             reseller_id INT DEFAULT 0,
             status VARCHAR(50) DEFAULT 'active',
             notes TEXT,
+            deleted_at TIMESTAMP NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )");
@@ -332,6 +333,9 @@ class DB {
             if (!in_array('notes', $existing)) {
                 $pdo->exec("ALTER TABLE devices ADD COLUMN notes TEXT");
             }
+            if (!in_array('deleted_at', $existing)) {
+                $pdo->exec("ALTER TABLE devices ADD COLUMN deleted_at TIMESTAMP NULL");
+            }
 
             // Check playlists columns
             $pCols = $pdo->query("PRAGMA table_info(playlists)")->fetchAll();
@@ -345,6 +349,10 @@ class DB {
             if (!in_array('is_protected', $pExisting)) {
                 $pdo->exec("ALTER TABLE playlists ADD COLUMN is_protected TEXT DEFAULT '0'");
             }
+        } else {
+            try {
+                $pdo->exec("ALTER TABLE devices ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP NULL");
+            } catch (Throwable $e) {}
         }
     }
 
@@ -550,6 +558,256 @@ class DB {
         return $stmt->fetch();
     }
 
+    public static function isDeviceExpiredOrDisabled(array $device): array {
+        $status = strtolower(trim((string)($device['status'] ?? 'active')));
+        $expireDate = trim((string)($device['expire_date'] ?? ''));
+        $isLifetime = (!empty($expireDate) && $expireDate >= '2090-01-01');
+
+        if ($status === 'deleted') {
+            return [
+                'restricted' => true,
+                'status'     => 'deleted',
+                'reason'     => "Ce compte a été supprimé. Veuillez contacter votre administrateur ou revendeur."
+            ];
+        }
+
+        if ($status === 'blocked') {
+            return [
+                'restricted' => true,
+                'status'     => 'blocked',
+                'reason'     => "Cet appareil a été bloqué ou suspendu. Veuillez contacter votre revendeur."
+            ];
+        }
+
+        $isDateExpired = false;
+        if (!$isLifetime && !empty($expireDate)) {
+            $today = date('Y-m-d');
+            if ($expireDate < $today) {
+                $isDateExpired = true;
+            }
+        }
+
+        if ($status === 'expired' || $isDateExpired) {
+            return [
+                'restricted' => true,
+                'status'     => 'expired',
+                'reason'     => "Votre abonnement a expiré le {$expireDate}. Renouvelez votre appareil sur https://dm.lumineasy.com/device ou contactez votre revendeur."
+            ];
+        }
+
+        return [
+            'restricted' => false,
+            'status'     => 'active',
+            'reason'     => ''
+        ];
+    }
+
+    public static function syncExpiredDevices(?int $resellerId = null): int {
+        $pdo = self::getConnection();
+        $today = date('Y-m-d');
+        $sql = "UPDATE devices
+                SET status = 'expired'
+                WHERE COALESCE(status, 'active') NOT IN ('expired', 'blocked', 'deleted')
+                  AND expire_date < '2090-01-01'
+                  AND expire_date < ?";
+        $params = [$today];
+        if ($resellerId !== null && $resellerId > 0) {
+            $sql .= " AND reseller_id = ?";
+            $params[] = $resellerId;
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->rowCount();
+    }
+
+    public static function getDevicesPaginated(array $opts = []): array {
+        $pdo = self::getConnection();
+        $today = date('Y-m-d');
+
+        $resellerId = isset($opts['reseller_id']) && (int)$opts['reseller_id'] > 0 ? (int)$opts['reseller_id'] : null;
+        $statusFilter = trim((string)($opts['status_filter'] ?? 'all'));
+        $platform = trim((string)($opts['platform'] ?? ''));
+        $resellerFilter = trim((string)($opts['reseller_filter'] ?? ''));
+        $search = trim((string)($opts['search'] ?? ''));
+        $sort = trim((string)($opts['sort'] ?? 'id_desc'));
+        $page = max(1, (int)($opts['page'] ?? 1));
+        $perPage = max(5, min(100, (int)($opts['per_page'] ?? 15)));
+
+        // 1. Fetch counts across all statuses (scoped to reseller if logged in as reseller)
+        $cntSql = "SELECT
+            COALESCE(SUM(CASE WHEN COALESCE(d.status, 'active') != 'deleted' THEN 1 ELSE 0 END), 0) AS cnt_all,
+            COALESCE(SUM(CASE WHEN COALESCE(d.status, 'active') = 'active' AND (d.expire_date >= '2090-01-01' OR d.expire_date >= ?) THEN 1 ELSE 0 END), 0) AS cnt_active,
+            COALESCE(SUM(CASE WHEN COALESCE(d.status, 'active') = 'active' AND COALESCE(d.is_trial, 0) = 1 AND (d.expire_date >= '2090-01-01' OR d.expire_date >= ?) THEN 1 ELSE 0 END), 0) AS cnt_trial,
+            COALESCE(SUM(CASE WHEN COALESCE(d.status, 'active') NOT IN ('blocked', 'deleted') AND (COALESCE(d.status, 'active') = 'expired' OR (d.expire_date < '2090-01-01' AND d.expire_date < ?)) THEN 1 ELSE 0 END), 0) AS cnt_expired,
+            COALESCE(SUM(CASE WHEN COALESCE(d.status, 'active') = 'blocked' THEN 1 ELSE 0 END), 0) AS cnt_blocked,
+            COALESCE(SUM(CASE WHEN COALESCE(d.status, 'active') = 'deleted' THEN 1 ELSE 0 END), 0) AS cnt_deleted,
+            COALESCE(SUM(CASE WHEN COALESCE(d.status, 'active') NOT IN ('expired', 'blocked', 'deleted') AND d.expire_date < '2090-01-01' AND d.expire_date < ? THEN 1 ELSE 0 END), 0) AS cnt_need_disable
+            FROM devices d";
+        $cntParams = [$today, $today, $today, $today];
+        if ($resellerId !== null) {
+            $cntSql .= " WHERE d.reseller_id = ?";
+            $cntParams[] = $resellerId;
+        }
+        $cntStmt = $pdo->prepare($cntSql);
+        $cntStmt->execute($cntParams);
+        $cntRow = $cntStmt->fetch() ?: [];
+        $counts = [
+            'all'          => (int)($cntRow['cnt_all'] ?? 0),
+            'active'       => (int)($cntRow['cnt_active'] ?? 0),
+            'trial'        => (int)($cntRow['cnt_trial'] ?? 0),
+            'expired'      => (int)($cntRow['cnt_expired'] ?? 0),
+            'blocked'      => (int)($cntRow['cnt_blocked'] ?? 0),
+            'deleted'      => (int)($cntRow['cnt_deleted'] ?? 0),
+            'need_disable' => (int)($cntRow['cnt_need_disable'] ?? 0),
+        ];
+
+        // 2. Build dynamic WHERE clauses
+        $where = [];
+        $params = [];
+
+        if ($resellerId !== null) {
+            $where[] = "d.reseller_id = ?";
+            $params[] = $resellerId;
+        } elseif ($resellerFilter !== '') {
+            if ($resellerFilter === 'direct') {
+                $where[] = "COALESCE(d.reseller_id, 0) = 0";
+            } elseif (ctype_digit($resellerFilter)) {
+                $where[] = "d.reseller_id = ?";
+                $params[] = (int)$resellerFilter;
+            }
+        }
+
+        switch ($statusFilter) {
+            case 'active':
+                $where[] = "COALESCE(d.status, 'active') = 'active' AND (d.expire_date >= '2090-01-01' OR d.expire_date >= ?)";
+                $params[] = $today;
+                break;
+            case 'trial':
+                $where[] = "COALESCE(d.status, 'active') = 'active' AND COALESCE(d.is_trial, 0) = 1 AND (d.expire_date >= '2090-01-01' OR d.expire_date >= ?)";
+                $params[] = $today;
+                break;
+            case 'expired':
+                $where[] = "COALESCE(d.status, 'active') NOT IN ('blocked', 'deleted') AND (COALESCE(d.status, 'active') = 'expired' OR (d.expire_date < '2090-01-01' AND d.expire_date < ?))";
+                $params[] = $today;
+                break;
+            case 'blocked':
+                $where[] = "COALESCE(d.status, 'active') = 'blocked'";
+                break;
+            case 'deleted':
+                $where[] = "COALESCE(d.status, 'active') = 'deleted'";
+                break;
+            case 'inactive_all':
+                $where[] = "(COALESCE(d.status, 'active') IN ('blocked', 'deleted', 'expired') OR (d.expire_date < '2090-01-01' AND d.expire_date < ?))";
+                $params[] = $today;
+                break;
+            case 'all':
+            default:
+                $where[] = "COALESCE(d.status, 'active') != 'deleted'";
+                break;
+        }
+
+        if ($platform === 'tv' || $platform === 'mobile') {
+            $where[] = "LOWER(COALESCE(d.app_type, 'tv')) = ?";
+            $params[] = $platform;
+        }
+
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $cleanLike = '%' . str_replace([':', '-', ' '], '', $search) . '%';
+            $where[] = "(
+                LOWER(d.mac_address) LIKE LOWER(?)
+                OR LOWER(REPLACE(d.mac_address, ':', '')) LIKE LOWER(?)
+                OR LOWER(d.device_key) LIKE LOWER(?)
+                OR LOWER(COALESCE(d.notes, '')) LIKE LOWER(?)
+                OR LOWER(COALESCE(r.name, '')) LIKE LOWER(?)
+                OR LOWER(COALESCE(r.username, '')) LIKE LOWER(?)
+                OR EXISTS (
+                    SELECT 1 FROM playlists p
+                    WHERE (UPPER(p.mac_address) = UPPER(d.mac_address) OR p.device_id = d.id)
+                      AND (LOWER(p.name) LIKE LOWER(?) OR LOWER(COALESCE(p.username, '')) LIKE LOWER(?) OR LOWER(COALESCE(p.url, '')) LIKE LOWER(?))
+                )
+            )";
+            array_push($params, $like, $cleanLike, $like, $like, $like, $like, $like, $like, $like);
+        }
+
+        $whereSql = !empty($where) ? ("WHERE " . implode(" AND ", $where)) : "";
+
+        // 3. Total matching count
+        $countQuery = "SELECT COUNT(*) FROM devices d LEFT JOIN resellers r ON d.reseller_id = r.id {$whereSql}";
+        $stCount = $pdo->prepare($countQuery);
+        $stCount->execute($params);
+        $total = (int)$stCount->fetchColumn();
+
+        $totalPages = max(1, (int)ceil($total / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
+        $orderSql = match ($sort) {
+            'id_asc'         => 'd.id ASC',
+            'last_seen_desc' => 'd.last_seen DESC, d.id DESC',
+            'expire_asc'     => 'd.expire_date ASC, d.id DESC',
+            'expire_desc'    => 'd.expire_date DESC, d.id DESC',
+            'mac_asc'        => 'd.mac_address ASC',
+            'status_asc'     => 'COALESCE(d.status, \'active\') ASC, d.expire_date ASC',
+            default          => 'd.id DESC',
+        };
+
+        $dataQuery = "SELECT d.*, r.name AS reseller_name, r.username AS reseller_username
+                      FROM devices d
+                      LEFT JOIN resellers r ON d.reseller_id = r.id
+                      {$whereSql}
+                      ORDER BY {$orderSql}
+                      LIMIT {$perPage} OFFSET {$offset}";
+        $stData = $pdo->prepare($dataQuery);
+        $stData->execute($params);
+        $items = $stData->fetchAll();
+
+        // 4. Load playlists only for the devices in this page
+        $playlistsByMac = [];
+        if (!empty($items)) {
+            $macs = [];
+            $devIds = [];
+            foreach ($items as $it) {
+                $macs[] = strtoupper((string)$it['mac_address']);
+                $devIds[] = (int)$it['id'];
+            }
+            $macPh = implode(',', array_fill(0, count($macs), '?'));
+            $idPh = implode(',', array_fill(0, count($devIds), '?'));
+            $plStmt = $pdo->prepare("SELECT * FROM playlists WHERE UPPER(mac_address) IN ({$macPh}) OR device_id IN ({$idPh}) ORDER BY id DESC");
+            $plStmt->execute(array_merge($macs, $devIds));
+            $allPagePls = $plStmt->fetchAll();
+
+            // Index device_id -> mac for fallback linking
+            $idToMac = [];
+            foreach ($items as $it) {
+                $idToMac[(int)$it['id']] = strtoupper((string)$it['mac_address']);
+            }
+            foreach ($allPagePls as $pl) {
+                $kMac = strtoupper((string)$pl['mac_address']);
+                if (!isset($playlistsByMac[$kMac])) {
+                    $playlistsByMac[$kMac] = [];
+                }
+                $playlistsByMac[$kMac][] = $pl;
+                $plDevId = (int)($pl['device_id'] ?? 0);
+                if ($plDevId > 0 && isset($idToMac[$plDevId]) && $idToMac[$plDevId] !== $kMac) {
+                    $playlistsByMac[$idToMac[$plDevId]][] = $pl;
+                }
+            }
+        }
+
+        return [
+            'items'            => $items,
+            'total'            => $total,
+            'page'             => $page,
+            'per_page'         => $perPage,
+            'total_pages'      => $totalPages,
+            'counts'           => $counts,
+            'playlists_by_mac' => $playlistsByMac,
+        ];
+    }
+
     public static function getAllDevices(?int $resellerId = null): array {
         $pdo = self::getConnection();
         if ($resellerId !== null && $resellerId > 0) {
@@ -621,19 +879,35 @@ class DB {
         return $pdo->prepare($sql)->execute($params);
     }
 
-    public static function deleteDevice(int $id): bool {
+    public static function deleteDevice(int $id, bool $permanent = false): bool {
         $pdo = self::getConnection();
         $stmt = $pdo->prepare("SELECT mac_address FROM devices WHERE id = ?");
         $stmt->execute([$id]);
         $mac = $stmt->fetchColumn();
 
-        if ($mac) {
-            $delP = $pdo->prepare("DELETE FROM playlists WHERE mac_address = ?");
-            $delP->execute([$mac]);
+        if ($permanent) {
+            if ($mac) {
+                $delP = $pdo->prepare("DELETE FROM playlists WHERE UPPER(mac_address) = UPPER(?) OR device_id = ?");
+                $delP->execute([$mac, $id]);
+            }
+            $stmt = $pdo->prepare("DELETE FROM devices WHERE id = ?");
+            return $stmt->execute([$id]);
         }
 
-        $stmt = $pdo->prepare("DELETE FROM devices WHERE id = ?");
+        // Soft-delete so deleted accounts can be audited/restored AND cannot auto-claim a new free trial
+        $stmt = $pdo->prepare("UPDATE devices SET status = 'deleted', deleted_at = CURRENT_TIMESTAMP WHERE id = ?");
         return $stmt->execute([$id]);
+    }
+
+    public static function restoreDevice(int $id): bool {
+        $device = self::getDeviceById($id);
+        if (!$device) return false;
+        $expireDate = trim((string)($device['expire_date'] ?? ''));
+        $today = date('Y-m-d');
+        $nextStatus = ($expireDate >= '2090-01-01' || $expireDate >= $today) ? 'active' : 'expired';
+        $pdo = self::getConnection();
+        $stmt = $pdo->prepare("UPDATE devices SET status = ?, deleted_at = NULL WHERE id = ?");
+        return $stmt->execute([$nextStatus, $id]);
     }
 
     public static function activateSubscription(int $deviceId, string $type, ?int $resellerId = null): array {
@@ -679,7 +953,8 @@ class DB {
                     'expire_date' => $newExpiry,
                     'is_trial' => 1,
                     'is_paid' => 0,
-                    'status' => 'active'
+                    'status' => 'active',
+                    'deleted_at' => null
                 ]);
                 return ['status' => true, 'message' => "7-Day Trial activated successfully until {$newExpiry}"];
 
@@ -689,7 +964,8 @@ class DB {
                     'expire_date' => $newExpiry,
                     'is_trial' => 0,
                     'is_paid' => 1,
-                    'status' => 'active'
+                    'status' => 'active',
+                    'deleted_at' => null
                 ]);
                 return ['status' => true, 'message' => "1-Year subscription activated until {$newExpiry}"];
 
@@ -699,13 +975,21 @@ class DB {
                     'expire_date' => $newExpiry,
                     'is_trial' => 0,
                     'is_paid' => 1,
-                    'status' => 'active'
+                    'status' => 'active',
+                    'deleted_at' => null
                 ]);
                 return ['status' => true, 'message' => "Lifetime subscription activated!"];
 
             case 'toggle_status':
-                $newStatus = ($device['status'] === 'blocked') ? 'active' : 'blocked';
-                self::updateDevice($deviceId, ['status' => $newStatus]);
+                $today = date('Y-m-d');
+                $exp = trim((string)($device['expire_date'] ?? ''));
+                $isExp = ($exp < '2090-01-01' && $exp < $today);
+                if ($device['status'] === 'blocked') {
+                    $newStatus = $isExp ? 'expired' : 'active';
+                } else {
+                    $newStatus = 'blocked';
+                }
+                self::updateDevice($deviceId, ['status' => $newStatus, 'deleted_at' => null]);
                 return ['status' => true, 'message' => "Device status changed to {$newStatus}"];
 
             default:
@@ -955,6 +1239,97 @@ class DB {
         $params[] = $id;
         $sql = "UPDATE playlists SET " . implode(', ', $fields) . " WHERE id = ?";
         return $pdo->prepare($sql)->execute($params);
+    }
+
+    public static function editPlaylistFromPanel(int $id, array $input, ?int $resellerId = null): array {
+        $pl = self::getPlaylistById($id);
+        if (!$pl) {
+            return ['status' => false, 'message' => 'Playlist introuvable.'];
+        }
+
+        if ($resellerId !== null && $resellerId > 0) {
+            $dev = !empty($pl['device_id']) ? self::getDeviceById((int)$pl['device_id']) : self::getDeviceByMac((string)$pl['mac_address']);
+            if (!$dev || (int)$dev['reseller_id'] !== $resellerId) {
+                return ['status' => false, 'message' => 'Accès refusé pour modifier cette playlist.'];
+            }
+        }
+
+        $pdo = self::getConnection();
+        $name = trim((string)($input['name'] ?? $pl['name']));
+        if ($name === '') {
+            $name = 'Ma Playlist';
+        }
+        $type = strtolower(trim((string)($input['type'] ?? $pl['type'])));
+        if ($type !== 'ibo' && $type !== 'm3u') {
+            $type = 'm3u';
+        }
+        $isProtected = !empty($input['is_protected']) ? '1' : '0';
+
+        if ($type === 'ibo') {
+            $dnsId = (int)($input['dns_id'] ?? 0);
+            $serverUrl = rtrim(trim((string)($input['server_url'] ?? '')), '/');
+            $username = trim((string)($input['username'] ?? ''));
+            $password = trim((string)($input['password'] ?? ''));
+
+            if ($dnsId > 0) {
+                $stDns = $pdo->prepare("SELECT * FROM dns WHERE id = ?");
+                $stDns->execute([$dnsId]);
+                $dnsRow = $stDns->fetch();
+                if ($dnsRow) {
+                    $serverUrl = rtrim(trim((string)$dnsRow['url']), '/');
+                }
+            }
+
+            if ($serverUrl === '' || $username === '' || $password === '') {
+                return ['status' => false, 'message' => 'Serveur DNS, identifiant et mot de passe requis pour Xtream.'];
+            }
+            if (!str_starts_with(strtolower($serverUrl), 'http://') && !str_starts_with(strtolower($serverUrl), 'https://')) {
+                $serverUrl = 'http://' . $serverUrl;
+            }
+
+            if ($dnsId <= 0) {
+                $stFind = $pdo->prepare("SELECT id FROM dns WHERE url LIKE ? LIMIT 1");
+                $stFind->execute([$serverUrl . '%']);
+                $dnsId = (int)($stFind->fetchColumn() ?: 0);
+                if ($dnsId <= 0) {
+                    $host = parse_url($serverUrl, PHP_URL_HOST) ?: 'Custom Xtream Server';
+                    $insDns = $pdo->prepare("INSERT INTO dns (name, url) VALUES (?, ?)");
+                    $insDns->execute([$host, $serverUrl]);
+                    $dnsId = (int)$pdo->lastInsertId();
+                }
+            }
+
+            $url = "{$serverUrl}/player_api.php?username=" . urlencode($username) . "&password=" . urlencode($password);
+            self::updatePlaylist($id, [
+                'name'         => $name,
+                'type'         => 'ibo',
+                'url'          => $url,
+                'dns_id'       => $dnsId,
+                'username'     => $username,
+                'password'     => $password,
+                'is_protected' => $isProtected
+            ]);
+            return ['status' => true, 'message' => "Playlist Xtream '{$name}' mise à jour avec succès !"];
+        } else {
+            $url = trim((string)($input['url'] ?? ''));
+            if ($url === '' || strlen($url) < 8) {
+                return ['status' => false, 'message' => 'Veuillez fournir une URL M3U valide ou uploader un fichier.'];
+            }
+            if (!str_starts_with(strtolower($url), 'http://') && !str_starts_with(strtolower($url), 'https://')) {
+                $url = 'http://' . $url;
+            }
+
+            self::updatePlaylist($id, [
+                'name'         => $name,
+                'type'         => 'm3u',
+                'url'          => $url,
+                'dns_id'       => null,
+                'username'     => '',
+                'password'     => '',
+                'is_protected' => $isProtected
+            ]);
+            return ['status' => true, 'message' => "Playlist M3U '{$name}' mise à jour avec succès !"];
+        }
     }
 
     public static function deletePlaylist(int $id, ?string $mac = null): bool {

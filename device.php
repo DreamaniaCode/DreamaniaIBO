@@ -261,7 +261,7 @@ if ($isClientLogged) {
         unset($_SESSION['client_mac']);
         $isClientLogged = false;
     } else {
-        $clientPlaylists = DB::getPlaylistsForDevice($_SESSION['client_mac']);
+        $clientPlaylists = DB::isDeviceExpiredOrDisabled($clientDevice)['restricted'] ? [] : DB::getPlaylistsForDevice($_SESSION['client_mac']);
         $clientOrders = DB::getOrdersForDevice($_SESSION['client_mac']);
     }
 }
@@ -1019,7 +1019,7 @@ if ($isClientLogged) {
                 $isTrial = (bool)$clientDevice['is_trial'];
                 $expiry = $clientDevice['expire_date'] ?? '';
                 $isLifetime = ($expiry >= '2090-01-01');
-                $isExpired = (strtotime($expiry) < time());
+                $access = DB::isDeviceExpiredOrDisabled($clientDevice);
             ?>
             <div class="device-bar">
                 <div class="device-bar-item">
@@ -1036,10 +1036,10 @@ if ($isClientLogged) {
                 <div class="device-bar-item">
                     <span class="bar-label">Statut Licence</span>
                     <div>
-                        <?php if ($isLifetime): ?>
+                        <?php if ($access['restricted']): ?>
+                            <span class="status-badge badge-expired"><?= htmlspecialchars($access['reason']) ?></span>
+                        <?php elseif ($isLifetime): ?>
                             <span class="status-badge badge-lifetime">⭐ Lifetime VIP (Illimité)</span>
-                        <?php elseif ($isExpired): ?>
-                            <span class="status-badge badge-expired">❌ Licence Expirée</span>
                         <?php elseif ($isPaid): ?>
                             <span class="status-badge badge-active">✅ Actif (1 An)</span>
                         <?php elseif ($isTrial): ?>

@@ -238,14 +238,15 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     'expire_date'    => $expireDate,
                     'status'         => $status,
                     'parent_control' => $parentCode,
-                    'notes'          => $notes
+                    'notes'          => $notes,
+                    'deleted_at'     => ($status === 'deleted') ? date('Y-m-d H:i:s') : null
                 ]);
 
-                $msg = "Device updated successfully!";
+                $msg = "Appareil mis à jour avec succès !";
                 $msgType = "success";
             }
 
-            // 5. Delete Device
+            // 5. Soft-Delete Device (moves to Corbeille / Supprimés)
             elseif ($formType === 'delete_device') {
                 $dId = (int)($_POST['device_id'] ?? 0);
                 if ($dId > 0) {
@@ -255,20 +256,193 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                             throw new Exception("Unauthorized device deletion.");
                         }
                     }
-                    DB::deleteDevice($dId);
-                    $msg = "Device and associated playlists deleted.";
+                    DB::deleteDevice($dId, false);
+                    $msg = "Compte déplacé dans les comptes supprimés (l'utilisateur ne peut plus se reconnecter).";
                     $msgType = "success";
                 }
+            }
+
+            // 5b. Restore Soft-Deleted Device
+            elseif ($formType === 'restore_device') {
+                $dId = (int)($_POST['device_id'] ?? 0);
+                if ($dId > 0) {
+                    if ($role === 'reseller') {
+                        $dev = DB::getDeviceById($dId);
+                        if (!$dev || (int)$dev['reseller_id'] !== $resellerId) {
+                            throw new Exception("Unauthorized device restoration.");
+                        }
+                    }
+                    DB::restoreDevice($dId);
+                    $msg = "Compte restauré avec succès !";
+                    $msgType = "success";
+                }
+            }
+
+            // 5c. Permanently Purge Device
+            elseif ($formType === 'purge_device') {
+                $dId = (int)($_POST['device_id'] ?? 0);
+                if ($dId > 0) {
+                    if ($role === 'reseller') {
+                        $dev = DB::getDeviceById($dId);
+                        if (!$dev || (int)$dev['reseller_id'] !== $resellerId) {
+                            throw new Exception("Unauthorized device purge.");
+                        }
+                    }
+                    DB::deleteDevice($dId, true);
+                    $msg = "Compte et playlists supprimés définitivement de la base.";
+                    $msgType = "success";
+                }
+            }
+
+            // 5d. Bulk Disable All Expired Devices
+            elseif ($formType === 'disable_expired') {
+                $countDisabled = DB::syncExpiredDevices($resellerId);
+                if ($countDisabled > 0) {
+                    $msg = "{$countDisabled} compte(s) expiré(s) désactivé(s) avec succès !";
+                } else {
+                    $msg = "Tous les comptes expirés sont déjà désactivés et bloqués.";
+                }
+                $msgType = "success";
             }
 
             // 6. Delete Playlist
             elseif ($formType === 'delete_playlist') {
                 $pId = (int)($_POST['playlist_id'] ?? 0);
                 if ($pId > 0) {
+                    if ($role === 'reseller') {
+                        $plCheck = DB::getPlaylistById($pId);
+                        $devCheck = $plCheck ? (!empty($plCheck['device_id']) ? DB::getDeviceById((int)$plCheck['device_id']) : DB::getDeviceByMac((string)$plCheck['mac_address'])) : null;
+                        if (!$devCheck || (int)$devCheck['reseller_id'] !== $resellerId) {
+                            throw new Exception("Accès refusé pour supprimer cette playlist.");
+                        }
+                    }
                     DB::deletePlaylist($pId);
-                    $msg = "Playlist removed successfully.";
+                    $msg = "Playlist supprimée avec succès.";
                     $msgType = "success";
                 }
+            }
+
+            // 6b. Edit Playlist Directly From Panel
+            elseif ($formType === 'edit_playlist') {
+                $pId = (int)($_POST['playlist_id'] ?? 0);
+                if ($pId <= 0) {
+                    throw new Exception("ID playlist invalide.");
+                }
+
+                $pType = strtolower(trim((string)($_POST['playlist_type'] ?? 'm3u')));
+                $pUrl = trim((string)($_POST['playlist_url'] ?? ''));
+
+                // Optional M3U file replacement upload
+                if ($pType === 'm3u' && !empty($_FILES['playlist_file']['name']) && $_FILES['playlist_file']['error'] === UPLOAD_ERR_OK) {
+                    $ext = strtolower(pathinfo($_FILES['playlist_file']['name'], PATHINFO_EXTENSION));
+                    if (!in_array($ext, ['m3u', 'm3u8', 'txt'])) {
+                        throw new Exception("Format invalide. Seuls .m3u, .m3u8 et .txt sont acceptés.");
+                    }
+                    $uploadDir = __DIR__ . '/data/playlists/';
+                    if (!is_dir($uploadDir)) @mkdir($uploadDir, 0775, true);
+                    $savedName = 'pl_edit_' . $pId . '_' . time() . '_' . random_int(100, 999) . '.' . ($ext === 'txt' ? 'm3u' : $ext);
+                    if (move_uploaded_file($_FILES['playlist_file']['tmp_name'], $uploadDir . $savedName)) {
+                        $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+                        $host = $_SERVER['HTTP_HOST'] ?? 'dm.lumineasy.com';
+                        $pUrl = $proto . $host . '/data/playlists/' . $savedName;
+                    }
+                }
+
+                $res = DB::editPlaylistFromPanel($pId, [
+                    'name'         => $_POST['playlist_name'] ?? '',
+                    'type'         => $pType,
+                    'dns_id'       => (int)($_POST['playlist_dns_id'] ?? 0),
+                    'server_url'   => $_POST['playlist_server_url'] ?? '',
+                    'username'     => $_POST['playlist_username'] ?? '',
+                    'password'     => $_POST['playlist_password'] ?? '',
+                    'url'          => $pUrl,
+                    'is_protected' => !empty($_POST['playlist_is_protected']),
+                ], $resellerId);
+
+                if (!$res['status']) {
+                    throw new Exception($res['message']);
+                }
+                $msg = $res['message'];
+                $msgType = "success";
+            }
+
+            // 6c. Quick Add / Switch Playlist Directly For a Device
+            elseif ($formType === 'quick_add_playlist') {
+                $mac = DB::normalizeMac(trim((string)($_POST['target_mac'] ?? '')));
+                $pName = trim((string)($_POST['playlist_name'] ?? 'Ma Playlist'));
+                $pType = strtolower(trim((string)($_POST['playlist_type'] ?? 'ibo')));
+                $isProtected = !empty($_POST['playlist_is_protected']);
+
+                if (empty($mac)) {
+                    throw new Exception("Adresse MAC manquante.");
+                }
+
+                if ($role === 'reseller') {
+                    $devCheck = DB::getDeviceByMac($mac);
+                    if ($devCheck && (int)$devCheck['reseller_id'] !== 0 && (int)$devCheck['reseller_id'] !== $resellerId) {
+                        throw new Exception("Accès refusé pour cet appareil.");
+                    }
+                }
+
+                if ($pType === 'ibo') {
+                    $dnsId = (int)($_POST['playlist_dns_id'] ?? 0);
+                    $serverUrl = trim((string)($_POST['playlist_server_url'] ?? ''));
+                    $u = trim((string)($_POST['playlist_username'] ?? ''));
+                    $p = trim((string)($_POST['playlist_password'] ?? ''));
+
+                    if ($dnsId > 0) {
+                        $dnsRow = $pdo->prepare("SELECT url FROM dns WHERE id = ?");
+                        $dnsRow->execute([$dnsId]);
+                        $foundUrl = $dnsRow->fetchColumn();
+                        if ($foundUrl) $serverUrl = (string)$foundUrl;
+                    }
+                    if (empty($serverUrl) || empty($u) || empty($p)) {
+                        throw new Exception("Serveur, identifiant et mot de passe Xtream requis.");
+                    }
+                    if (!str_starts_with(strtolower($serverUrl), 'http://') && !str_starts_with(strtolower($serverUrl), 'https://')) {
+                        $serverUrl = 'http://' . $serverUrl;
+                    }
+                    DB::addXtreamPlaylist($mac, $pName, $serverUrl, $u, $p, $isProtected);
+                    if ($resellerId !== null && $resellerId > 0) {
+                        $devObj = DB::getDeviceByMac($mac);
+                        if ($devObj && (int)$devObj['reseller_id'] === 0) {
+                            DB::updateDevice((int)$devObj['id'], ['reseller_id' => $resellerId]);
+                        }
+                    }
+                    $msg = "Playlist Xtream ajoutée pour {$mac} !";
+                } else {
+                    $pUrl = trim((string)($_POST['playlist_url'] ?? ''));
+                    if (!empty($_FILES['playlist_file']['name']) && $_FILES['playlist_file']['error'] === UPLOAD_ERR_OK) {
+                        $ext = strtolower(pathinfo($_FILES['playlist_file']['name'], PATHINFO_EXTENSION));
+                        if (!in_array($ext, ['m3u', 'm3u8', 'txt'])) {
+                            throw new Exception("Format invalide. Seuls .m3u, .m3u8 et .txt sont acceptés.");
+                        }
+                        $uploadDir = __DIR__ . '/data/playlists/';
+                        if (!is_dir($uploadDir)) @mkdir($uploadDir, 0775, true);
+                        $cleanMac = str_replace([':', '-'], '', $mac);
+                        $savedName = 'pl_' . $cleanMac . '_' . time() . '_' . random_int(100, 999) . '.' . ($ext === 'txt' ? 'm3u' : $ext);
+                        if (move_uploaded_file($_FILES['playlist_file']['tmp_name'], $uploadDir . $savedName)) {
+                            $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+                            $host = $_SERVER['HTTP_HOST'] ?? 'dm.lumineasy.com';
+                            $pUrl = $proto . $host . '/data/playlists/' . $savedName;
+                        }
+                    }
+                    if (empty($pUrl) || strlen($pUrl) < 8) {
+                        throw new Exception("URL M3U valide ou fichier .m3u requis.");
+                    }
+                    if (!str_starts_with(strtolower($pUrl), 'http://') && !str_starts_with(strtolower($pUrl), 'https://')) {
+                        $pUrl = 'http://' . $pUrl;
+                    }
+                    DB::addM3uPlaylist($mac, $pName, $pUrl, $isProtected);
+                    if ($resellerId !== null && $resellerId > 0) {
+                        $devObj = DB::getDeviceByMac($mac);
+                        if ($devObj && (int)$devObj['reseller_id'] === 0) {
+                            DB::updateDevice((int)$devObj['id'], ['reseller_id' => $resellerId]);
+                        }
+                    }
+                    $msg = "Playlist M3U ajoutée pour {$mac} !";
+                }
+                $msgType = "success";
             }
 
             // 7. Reseller Management (Admin Only)
@@ -315,6 +489,27 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $msg = "DNS Portal added successfully.";
                     $msgType = "success";
                 }
+            } elseif ($formType === 'bulk_lines' && $role === 'admin') {
+                $ids = $_POST['line_ids'] ?? [];
+                if (!is_array($ids) || !$ids || count($ids) > 50) {
+                    throw new Exception('Sélectionnez de 1 à 50 lignes.');
+                }
+                foreach ($ids as $id) {
+                    if (!is_string($id) || !ctype_digit($id)) throw new Exception('Sélection invalide.');
+                }
+                $params = array_values($ids);
+                $slots = implode(',', array_fill(0, count($ids), '?'));
+                $operation = $_POST['line_operation'] ?? '';
+                if ($operation === 'delete') {
+                    $sql = "DELETE FROM used_lines WHERE id IN ($slots)";
+                } elseif ($operation === 'edit' && filter_var($_POST['new_ip'] ?? '', FILTER_VALIDATE_IP)) {
+                    $sql = "UPDATE used_lines SET ip_address = ? WHERE id IN ($slots)";
+                    array_unshift($params, $_POST['new_ip']);
+                } else {
+                    throw new Exception('Saisissez une adresse IPv4 ou IPv6 valide.');
+                }
+                DB::getConnection()->prepare($sql)->execute($params);
+                $msg = 'Sélection traitée.';
             } elseif ($formType === 'delete_dns' && $role === 'admin') {
                 $dId = (int)($_POST['dns_id'] ?? 0);
                 if ($dId > 0) {
@@ -529,11 +724,61 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 
 // Fetch Data for Display
-$devices = $isLogged ? DB::getAllDevices($resellerId) : [];
+$activeTab = $_GET['tab'] ?? 'playlists';
+if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages'])) {
+    $activeTab = 'playlists';
+}
+
+// Pagination & Filter state for Devices/Clients table
+$filterStatus = trim((string)($_GET['status'] ?? 'all'));
+$filterSearch = trim((string)($_GET['q'] ?? ''));
+$filterPlatform = trim((string)($_GET['platform'] ?? ''));
+$filterReseller = ($role === 'admin') ? trim((string)($_GET['reseller_filter'] ?? '')) : '';
+$sortBy = trim((string)($_GET['sort'] ?? 'id_desc'));
+$currentPage = max(1, (int)($_GET['page'] ?? 1));
+$perPage = (int)($_GET['per_page'] ?? 15);
+if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+    $perPage = 15;
+}
+
+$devices = [];
 $playlists = $isLogged ? DB::getAllPlaylists($resellerId) : [];
-$dnsList = ($isLogged && $role === 'admin') ? DB::getAllDns() : [];
+$pagedDevices = [
+    'items'            => [],
+    'total'            => 0,
+    'page'             => 1,
+    'per_page'         => $perPage,
+    'total_pages'      => 1,
+    'counts'           => ['all' => 0, 'active' => 0, 'trial' => 0, 'expired' => 0, 'blocked' => 0, 'deleted' => 0, 'need_disable' => 0],
+    'playlists_by_mac' => [],
+];
+if ($isLogged) {
+    $pagedDevices = DB::getDevicesPaginated([
+        'reseller_id'     => $resellerId,
+        'status_filter'   => $filterStatus,
+        'platform'        => $filterPlatform,
+        'reseller_filter' => $filterReseller,
+        'search'          => $filterSearch,
+        'sort'            => $sortBy,
+        'page'            => $currentPage,
+        'per_page'        => $perPage,
+    ]);
+    $devices = $pagedDevices['items'];
+}
+
+$dnsList = $isLogged ? DB::getAllDns() : [];
 $resellersList = ($isLogged && $role === 'admin') ? DB::getAllResellers() : [];
-$recentLines = ($isLogged && $role === 'admin') ? DB::getRecentLineActivity(30) : [];
+if ($isLogged && $role === 'admin' && $activeTab === 'lines') {
+    $lineOrders = ['recent' => 'id DESC', 'old' => 'id ASC', 'ip' => 'ip_address ASC, id DESC', 'mac' => 'mac_address ASC, id DESC'];
+    $lineSort = (string)($_GET['line_sort'] ?? 'recent');
+    $order = $lineOrders[$lineSort] ?? $lineOrders['recent'];
+    $pdo = DB::getConnection();
+    $lineCount = (int)$pdo->query('SELECT COUNT(*) FROM used_lines')->fetchColumn();
+    $linePages = max(1, (int)ceil($lineCount / 50));
+    $linePage = max(1, min($linePages, (int)($_GET['line_page'] ?? 1)));
+    $offset = ($linePage - 1) * 50;
+    $recentLines = $pdo->query("SELECT * FROM used_lines ORDER BY $order LIMIT 50 OFFSET $offset")->fetchAll();
+}
 $settings = $isLogged ? DB::getAllSettings() : [];
 $pricing = DB::getPricing();
 $ordersList = ($isLogged && $role === 'admin') ? DB::getAllOrders() : [];
@@ -548,11 +793,6 @@ if ($role === 'admin') {
             $pendingOrdersCount++;
         }
     }
-}
-
-$activeTab = $_GET['tab'] ?? 'playlists';
-if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages'])) {
-    $activeTab = 'playlists';
 }
 
 $apkPath = __DIR__ . '/data/app.apk';
@@ -1287,6 +1527,387 @@ input:focus, select:focus, textarea:focus {
     transform: translateY(-1px);
 }
 
+/* Premium CRM Devices & Playlists UI */
+.crm-panel {
+    background: rgba(15, 12, 28, 0.78);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 22px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 60px -15px rgba(0, 0, 0, 0.78);
+    overflow: hidden;
+    margin-bottom: 28px;
+}
+.crm-header {
+    padding: 22px 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(6, 182, 212, 0.06));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.crm-title-wrap h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.crm-subtitle {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 4px;
+}
+.crm-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.btn-disable-expired {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(245, 158, 11, 0.22));
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    color: #fca5a5;
+    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.18);
+}
+.btn-disable-expired:hover {
+    background: linear-gradient(135deg, #ef4444, #d97706);
+    color: #fff;
+    border-color: transparent;
+}
+.crm-filter-pills {
+    padding: 14px 26px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: rgba(0, 0, 0, 0.22);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 9999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: all 0.2s ease;
+}
+.filter-pill:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.filter-pill.active {
+    background: var(--primary-gradient);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.25);
+    box-shadow: 0 4px 14px var(--primary-glow);
+}
+.filter-pill.pill-danger.active {
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+.filter-pill.pill-warning.active {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #000;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+}
+.filter-pill.pill-slate.active {
+    background: linear-gradient(135deg, #64748b, #334155);
+}
+.filter-pill-count {
+    background: rgba(0, 0, 0, 0.32);
+    padding: 2px 7px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: 'JetBrains Mono', monospace;
+}
+.crm-search-bar {
+    padding: 16px 26px;
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) repeat(auto-fit, minmax(145px, 1fr)) auto;
+    gap: 10px;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.015);
+}
+.crm-search-bar input,
+.crm-search-bar select {
+    min-height: 40px;
+    padding: 8px 13px;
+    font-size: 13px;
+    border-radius: 10px;
+}
+.crm-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.crm-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.crm-table thead th {
+    padding: 13px 16px;
+    background: rgba(5, 4, 12, 0.55);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    white-space: nowrap;
+}
+.crm-table tbody tr {
+    transition: background 0.18s ease;
+}
+.crm-table tbody tr:hover td {
+    background: rgba(139, 92, 246, 0.06);
+}
+.crm-table tbody td {
+    padding: 15px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    vertical-align: top;
+}
+.crm-row-active td:first-child { box-shadow: inset 3px 0 0 #10b981; }
+.crm-row-trial td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+.crm-row-expired td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+.crm-row-blocked td:first-child { box-shadow: inset 3px 0 0 #64748b; }
+.crm-row-deleted td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
+.crm-row-deleted td { opacity: 0.85; background: rgba(239, 68, 68, 0.025); }
+
+.device-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 225px;
+}
+.device-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.device-avatar.tv { background: rgba(139, 92, 246, 0.18); border-color: rgba(139, 92, 246, 0.4); }
+.device-avatar.mobile { background: rgba(6, 182, 212, 0.18); border-color: rgba(6, 182, 212, 0.4); }
+.mac-copy-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(139, 92, 246, 0.16);
+    border: 1px solid rgba(139, 92, 246, 0.4);
+    color: #e9d5ff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+.mac-copy-btn:hover {
+    background: rgba(139, 92, 246, 0.32);
+    border-color: #a78bfa;
+}
+.device-meta-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--muted);
+}
+.mini-tag {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+.playlist-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+    min-width: 215px;
+    transition: border-color 0.2s ease;
+}
+.playlist-chip:hover {
+    border-color: rgba(139, 92, 246, 0.45);
+    background: rgba(139, 92, 246, 0.07);
+}
+.playlist-chip-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.playlist-chip-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 155px;
+}
+.playlist-chip-sub {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--muted);
+}
+.type-tag {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+.type-tag.ibo { background: rgba(6, 182, 212, 0.2); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.35); }
+.type-tag.m3u { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+.chip-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.icon-btn-sm {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+    font-size: 11px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+}
+.icon-btn-sm:hover {
+    background: rgba(139, 92, 246, 0.3);
+    border-color: rgba(139, 92, 246, 0.6);
+    color: #fff;
+}
+.icon-btn-sm.danger:hover {
+    background: rgba(239, 68, 68, 0.3);
+    border-color: #ef4444;
+    color: #fca5a5;
+}
+.btn-add-pl-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #c4b5fd;
+    background: rgba(139, 92, 246, 0.12);
+    border: 1px dashed rgba(139, 92, 246, 0.45);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.btn-add-pl-inline:hover {
+    background: rgba(139, 92, 246, 0.25);
+    color: #fff;
+}
+
+.crm-pagination {
+    padding: 16px 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    background: rgba(5, 4, 12, 0.45);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pagination-info {
+    font-size: 12.5px;
+    color: var(--muted);
+    font-weight: 600;
+}
+.pagination-pages {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.page-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.15s ease;
+}
+.page-btn:hover:not(.disabled):not(.active) {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+.page-btn.active {
+    background: var(--primary-gradient);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.25);
+    box-shadow: 0 4px 12px var(--primary-glow);
+}
+.page-btn.disabled {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+@media (max-width: 960px) {
+    .crm-search-bar {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+@media (max-width: 600px) {
+    .crm-search-bar {
+        grid-template-columns: 1fr;
+    }
+    .crm-header, .crm-filter-pills, .crm-search-bar, .crm-pagination {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}
+
 </style>
 </head>
 <body>
@@ -1514,18 +2135,28 @@ input:focus, select:focus, textarea:focus {
         <?php endif; ?>
 
         <!-- Stats Bar -->
+        <?php $devCounts = $pagedDevices['counts']; ?>
         <div class="stats-grid">
             <div class="stat-card card-3d">
                 <div class="stat-icon">📺</div>
                 <div>
-                    <div class="stat-label">Total Devices</div>
-                    <div class="stat-value"><?= count($devices) ?></div>
+                    <div class="stat-label">Appareils Actifs</div>
+                    <div class="stat-value"><?= $devCounts['active'] ?> <span style="font-size:13px; color:var(--muted); font-weight:600;">/ <?= $devCounts['all'] ?></span></div>
+                </div>
+            </div>
+            <div class="stat-card card-3d">
+                <div class="stat-icon">⚠️</div>
+                <div>
+                    <div class="stat-label">Expirés &amp; Bloqués</div>
+                    <div class="stat-value" style="color: <?= ($devCounts['expired'] + $devCounts['blocked']) > 0 ? '#f87171' : '#34d399' ?>;">
+                        <?= $devCounts['expired'] + $devCounts['blocked'] ?>
+                    </div>
                 </div>
             </div>
             <div class="stat-card card-3d">
                 <div class="stat-icon">📑</div>
                 <div>
-                    <div class="stat-label">Active Playlists</div>
+                    <div class="stat-label">Playlists Liées</div>
                     <div class="stat-value"><?= count($playlists) ?></div>
                 </div>
             </div>
@@ -1533,22 +2164,22 @@ input:focus, select:focus, textarea:focus {
                 <div class="stat-card card-3d">
                     <div class="stat-icon">👥</div>
                     <div>
-                        <div class="stat-label">Total Resellers</div>
+                        <div class="stat-label">Revendeurs</div>
                         <div class="stat-value"><?= count($resellersList) ?></div>
                     </div>
                 </div>
                 <div class="stat-card card-3d">
-                    <div class="stat-icon">🌐</div>
+                    <div class="stat-icon">🗑️</div>
                     <div>
-                        <div class="stat-label">DNS Portals</div>
-                        <div class="stat-value"><?= count($dnsList) ?></div>
+                        <div class="stat-label">Supprimés</div>
+                        <div class="stat-value" style="color:#94a3b8;"><?= $devCounts['deleted'] ?></div>
                     </div>
                 </div>
             <?php else: ?>
                 <div class="stat-card card-3d">
                     <div class="stat-icon">💎</div>
                     <div>
-                        <div class="stat-label">My Credits</div>
+                        <div class="stat-label">Mes Crédits</div>
                         <div class="stat-value"><?= (int)($_SESSION['reseller_credits'] ?? 0) ?></div>
                     </div>
                 </div>
@@ -1583,184 +2214,387 @@ input:focus, select:focus, textarea:focus {
         </nav>
 
         <?php if ($activeTab === 'playlists'): ?>
-            <!-- Registered Playlists & Devices with Full CRUD & Activation -->
-            <div class="card">
-                <h2>
-                    <span>📋 Registered Playlists &amp; Devices</span>
-                    <a href="?tab=add_ibo" class="btn btn-sm">➕ Add New User</a>
-                </h2>
+            <?php
+                $buildFilterUrl = function(array $overrides = []) use ($filterStatus, $filterSearch, $filterPlatform, $filterReseller, $sortBy, $perPage, $currentPage) {
+                    $params = array_merge([
+                        'tab'             => 'playlists',
+                        'status'          => $filterStatus,
+                        'q'               => $filterSearch,
+                        'platform'        => $filterPlatform,
+                        'reseller_filter' => $filterReseller,
+                        'sort'            => $sortBy,
+                        'per_page'        => $perPage,
+                        'page'            => $currentPage,
+                    ], $overrides);
+                    $clean = [];
+                    foreach ($params as $k => $v) {
+                        if ($v !== '' && $v !== null) {
+                            $clean[$k] = $v;
+                        }
+                    }
+                    return '?' . http_build_query($clean);
+                };
+                $cnts = $pagedDevices['counts'];
+                $totalMatching = $pagedDevices['total'];
+                $totalPages = $pagedDevices['total_pages'];
+                $curPage = $pagedDevices['page'];
+                $showFrom = $totalMatching > 0 ? (($curPage - 1) * $perPage + 1) : 0;
+                $showTo = min($totalMatching, $curPage * $perPage);
+                $playlistsMap = $pagedDevices['playlists_by_mac'];
+            ?>
 
-                <div class="table-wrapper">
-                    <table>
+            <!-- Modern CRM Client & Playlist Management Panel -->
+            <div class="crm-panel">
+                <!-- Header Toolbar -->
+                <div class="crm-header">
+                    <div class="crm-title-wrap">
+                        <h2>
+                            <span>⚡ Gestion Clientèle, Licences &amp; Playlists</span>
+                            <span style="font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(139,92,246,0.2); border:1px solid rgba(139,92,246,0.45); color:#d8b4fe;">
+                                <?= $totalMatching ?> affiché<?= $totalMatching > 1 ? 's' : '' ?>
+                            </span>
+                        </h2>
+                        <div class="crm-subtitle">
+                            Suivi en temps réel des abonnements, tri des comptes expirés/bloqués/supprimés et édition directe des playlists.
+                        </div>
+                    </div>
+
+                    <div class="crm-header-actions">
+                        <form method="post" onsubmit="return confirm('Désactiver et bloquer l\'accès de tous les comptes expirés ? Les clients expirés seront immédiatement déconnectés de l\'application.');" style="display:inline;">
+                            <input type="hidden" name="form_type" value="disable_expired">
+                            <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                            <button type="submit" class="btn btn-sm btn-disable-expired" title="Désactiver tous les comptes dont la date d'expiration est dépassée">
+                                🚫 Désactiver tous les expirés<?= $cnts['need_disable'] > 0 ? ' (' . $cnts['need_disable'] . ')' : '' ?>
+                            </button>
+                        </form>
+                        <a href="?tab=add_ibo" class="btn btn-sm">⚡ + Xtream</a>
+                        <a href="?tab=add_m3u" class="btn btn-secondary btn-sm">📄 + M3U</a>
+                    </div>
+                </div>
+
+                <!-- Status Filter Pills Bar -->
+                <div class="crm-filter-pills">
+                    <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'all', 'page' => 1])) ?>" class="filter-pill <?= $filterStatus === 'all' ? 'active' : '' ?>">
+                        🌐 Tous <span class="filter-pill-count"><?= $cnts['all'] ?></span>
+                    </a>
+                    <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'active', 'page' => 1])) ?>" class="filter-pill <?= $filterStatus === 'active' ? 'active' : '' ?>">
+                        ✅ Actifs <span class="filter-pill-count"><?= $cnts['active'] ?></span>
+                    </a>
+                    <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'trial', 'page' => 1])) ?>" class="filter-pill pill-warning <?= $filterStatus === 'trial' ? 'active' : '' ?>">
+                        ⚡ Essai 7J <span class="filter-pill-count"><?= $cnts['trial'] ?></span>
+                    </a>
+                    <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'expired', 'page' => 1])) ?>" class="filter-pill pill-danger <?= $filterStatus === 'expired' ? 'active' : '' ?>">
+                        ⏰ Expirés <span class="filter-pill-count"><?= $cnts['expired'] ?></span>
+                    </a>
+                    <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'blocked', 'page' => 1])) ?>" class="filter-pill pill-slate <?= $filterStatus === 'blocked' ? 'active' : '' ?>">
+                        🔒 Bloqués <span class="filter-pill-count"><?= $cnts['blocked'] ?></span>
+                    </a>
+                    <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'inactive_all', 'page' => 1])) ?>" class="filter-pill pill-danger <?= $filterStatus === 'inactive_all' ? 'active' : '' ?>">
+                        ⚠️ Tous Inactifs <span class="filter-pill-count"><?= $cnts['expired'] + $cnts['blocked'] + $cnts['deleted'] ?></span>
+                    </a>
+                    <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'deleted', 'page' => 1])) ?>" class="filter-pill pill-danger <?= $filterStatus === 'deleted' ? 'active' : '' ?>">
+                        🗑️ Supprimés <span class="filter-pill-count"><?= $cnts['deleted'] ?></span>
+                    </a>
+                </div>
+
+                <!-- Search, Sort & Filter Controls -->
+                <form method="get" class="crm-search-bar">
+                    <input type="hidden" name="tab" value="playlists">
+                    <input type="hidden" name="status" value="<?= htmlspecialchars($filterStatus) ?>">
+                    <input type="hidden" name="page" value="1">
+
+                    <div style="position:relative;">
+                        <input type="text" name="q" value="<?= htmlspecialchars($filterSearch) ?>" placeholder="🔍 Rechercher MAC, Clé, Playlist, Nom client, Revendeur...">
+                    </div>
+
+                    <select name="platform" onchange="this.form.submit()">
+                        <option value="">📺 Toutes plateformes</option>
+                        <option value="tv" <?= $filterPlatform === 'tv' ? 'selected' : '' ?>>📺 Smart TV uniquement</option>
+                        <option value="mobile" <?= $filterPlatform === 'mobile' ? 'selected' : '' ?>>📱 Mobile uniquement</option>
+                    </select>
+
+                    <?php if ($role === 'admin'): ?>
+                        <select name="reseller_filter" onchange="this.form.submit()">
+                            <option value="">👥 Tous revendeurs</option>
+                            <option value="direct" <?= $filterReseller === 'direct' ? 'selected' : '' ?>>🛡️ Direct Admin uniquement</option>
+                            <?php foreach ($resellersList as $rOpt): ?>
+                                <option value="<?= (int)$rOpt['id'] ?>" <?= $filterReseller === (string)$rOpt['id'] ? 'selected' : '' ?>>
+                                    👤 <?= htmlspecialchars($rOpt['name']) ?> (@<?= htmlspecialchars($rOpt['username']) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+
+                    <select name="sort" onchange="this.form.submit()">
+                        <option value="id_desc" <?= $sortBy === 'id_desc' ? 'selected' : '' ?>>🕒 Tri : Plus récents</option>
+                        <option value="last_seen_desc" <?= $sortBy === 'last_seen_desc' ? 'selected' : '' ?>>📡 Tri : Dernière connexion</option>
+                        <option value="expire_asc" <?= $sortBy === 'expire_asc' ? 'selected' : '' ?>>⏳ Tri : Expire bientôt</option>
+                        <option value="expire_desc" <?= $sortBy === 'expire_desc' ? 'selected' : '' ?>>📅 Tri : Expire le plus tard</option>
+                        <option value="status_asc" <?= $sortBy === 'status_asc' ? 'selected' : '' ?>>🛡️ Tri : Statut</option>
+                        <option value="mac_asc" <?= $sortBy === 'mac_asc' ? 'selected' : '' ?>>🔤 Tri : MAC (A → Z)</option>
+                        <option value="id_asc" <?= $sortBy === 'id_asc' ? 'selected' : '' ?>>📜 Tri : Plus anciens</option>
+                    </select>
+
+                    <select name="per_page" onchange="this.form.submit()">
+                        <?php foreach ([10, 15, 25, 50, 100] as $pp): ?>
+                            <option value="<?= $pp ?>" <?= $perPage === $pp ? 'selected' : '' ?>><?= $pp ?> / page</option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <div style="display:flex; gap:6px;">
+                        <button type="submit" class="btn btn-sm" style="height:40px; padding:0 16px;">Filtrer</button>
+                        <?php if ($filterSearch !== '' || $filterPlatform !== '' || $filterReseller !== ''): ?>
+                            <a href="<?= htmlspecialchars($buildFilterUrl(['q' => '', 'platform' => '', 'reseller_filter' => '', 'page' => 1])) ?>" class="btn btn-secondary btn-sm" style="height:40px; padding:0 12px;" title="Réinitialiser les filtres">✖</a>
+                        <?php endif; ?>
+                    </div>
+                </form>
+
+                <!-- Elevated CRM Table -->
+                <div class="crm-table-scroll">
+                    <table class="crm-table">
                         <thead>
                             <tr>
-                                <th>MAC Address &amp; Appareil</th>
-                                <th>Device Key</th>
-                                <th>Propriétaire / Revendeur</th>
-                                <th>Status / Expiry</th>
-                                <th>Active Playlists</th>
-                                <th>Quick Activations</th>
-                                <th>Actions</th>
+                                <th>Appareil &amp; Identifiants</th>
+                                <th>Origine / Revendeur</th>
+                                <th>Statut &amp; Échéance</th>
+                                <th>Playlists Connectées (Édition)</th>
+                                <th>Activation Rapide</th>
+                                <th style="text-align:right;">Gestion</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($devices)): ?>
                                 <tr>
-                                    <td colspan="7" style="text-align:center; padding: 28px; color: var(--muted);">
-                                        No registered devices found. Click "Add Xtream User" to register a device.
+                                    <td colspan="6" style="text-align:center; padding: 48px 20px; color: var(--muted);">
+                                        <div style="font-size: 36px; margin-bottom: 10px;">🔎</div>
+                                        <div style="font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px;">Aucun appareil trouvé dans cette catégorie</div>
+                                        <div style="font-size: 13px;">Essayez un autre filtre ou enregistrez un nouvel utilisateur.</div>
                                     </td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($devices as $d): ?>
                                     <?php
                                         $dId = (int)$d['id'];
-                                        $mac = $d['mac_address'];
-                                        $devPlaylists = array_filter($playlists, fn($p) => strtoupper($p['mac_address']) === strtoupper($mac));
-                                        $isExpired = strtotime($d['expire_date']) < time();
-                                        $statusClass = match(true) {
-                                            $d['status'] === 'blocked' => 'status-blocked',
-                                            $isExpired => 'status-expired',
-                                            (bool)$d['is_trial'] => 'status-trial',
-                                            default => 'status-active'
+                                        $mac = (string)$d['mac_address'];
+                                        $devPlaylists = $playlistsMap[strtoupper($mac)] ?? [];
+                                        $today = date('Y-m-d');
+                                        $expDate = trim((string)($d['expire_date'] ?? ''));
+                                        $isLifetime = ($expDate >= '2090-01-01');
+                                        $rawStatus = strtolower(trim((string)($d['status'] ?? 'active')));
+                                        $isDateExpired = (!$isLifetime && !empty($expDate) && $expDate < $today);
+
+                                        $rowState = match(true) {
+                                            $rawStatus === 'deleted' => 'deleted',
+                                            $rawStatus === 'blocked' => 'blocked',
+                                            $rawStatus === 'expired' || $isDateExpired => 'expired',
+                                            (bool)$d['is_trial'] => 'trial',
+                                            default => 'active',
                                         };
-                                        $statusText = match(true) {
-                                            $d['status'] === 'blocked' => 'BLOCKED',
-                                            $isExpired => 'EXPIRED',
-                                            (bool)$d['is_trial'] => '7D TRIAL',
-                                            default => 'ACTIVE'
+                                        $statusClass = match($rowState) {
+                                            'deleted' => 'status-expired',
+                                            'blocked' => 'status-blocked',
+                                            'expired' => 'status-expired',
+                                            'trial'   => 'status-trial',
+                                            default   => 'status-active',
                                         };
+                                        $statusLabel = match($rowState) {
+                                            'deleted' => '🗑️ SUPPRIMÉ',
+                                            'blocked' => '🔒 BLOQUÉ',
+                                            'expired' => '⏰ EXPIRÉ',
+                                            'trial'   => '⚡ ESSAI 7J',
+                                            default   => ($isLifetime ? '♾️ LIFETIME' : '✅ ACTIF'),
+                                        };
+
+                                        $daysInfo = '';
+                                        if ($isLifetime) {
+                                            $daysInfo = 'Accès permanent VIP';
+                                        } elseif (!empty($expDate)) {
+                                            $diffDays = (int)floor((strtotime($expDate) - strtotime($today)) / 86400);
+                                            if ($diffDays > 0) {
+                                                $daysInfo = "Reste {$diffDays} jour" . ($diffDays > 1 ? 's' : '');
+                                            } elseif ($diffDays === 0) {
+                                                $daysInfo = "Expire aujourd'hui";
+                                            } else {
+                                                $daysAgo = abs($diffDays);
+                                                $daysInfo = "Expiré depuis {$daysAgo} jour" . ($daysAgo > 1 ? 's' : '');
+                                            }
+                                        }
+
+                                        $devType = strtolower($d['app_type'] ?? 'tv');
+                                        $isMobileDev = ($devType === 'mobile');
+                                        $devModel = !empty($d['notes']) ? htmlspecialchars($d['notes']) : '';
+                                        $lastSeenTs = !empty($d['last_seen']) ? strtotime($d['last_seen']) : 0;
+                                        $lastSeenText = ($lastSeenTs > 0) ? date('d/m/Y H:i', $lastSeenTs) : 'Jamais';
                                     ?>
-                                    <tr>
+                                    <tr class="crm-row-<?= $rowState ?>">
                                         <td>
-                                            <span class="mac-badge"><?= htmlspecialchars($mac) ?></span>
-                                            <?php
-                                                $devType = strtolower($d['app_type'] ?? 'tv');
-                                                $isMobileDev = ($devType === 'mobile');
-                                                $devBadgeBg = $isMobileDev ? 'rgba(6,182,212,0.18)' : 'rgba(139,92,246,0.18)';
-                                                $devBadgeColor = $isMobileDev ? '#06b6d4' : '#c084fc';
-                                                $devBadgeBorder = $isMobileDev ? 'rgba(6,182,212,0.45)' : 'rgba(139,92,246,0.45)';
-                                                $devIcon = $isMobileDev ? '📱 Mobile' : '📺 Smart TV';
-                                                $devModel = !empty($d['notes']) ? htmlspecialchars($d['notes']) : '';
-                                            ?>
-                                            <div style="display:flex; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap;">
-                                                <span style="background:<?= $devBadgeBg ?>; color:<?= $devBadgeColor ?>; border:1px solid <?= $devBadgeBorder ?>; padding:2px 8px; border-radius:6px; font-size:10.5px; font-weight:700;">
-                                                    <?= $devIcon ?>
-                                                </span>
-                                                <span style="font-size:10.5px; color:var(--muted);">v<?= htmlspecialchars($d['app_version'] ?? '1.2.7') ?></span>
+                                            <div class="device-cell">
+                                                <div class="device-avatar <?= $isMobileDev ? 'mobile' : 'tv' ?>" title="<?= $isMobileDev ? 'Mobile Android' : 'Smart TV / Android TV' ?>">
+                                                    <?= $isMobileDev ? '📱' : '📺' ?>
+                                                </div>
+                                                <div>
+                                                    <button type="button" class="mac-copy-btn" onclick="copyMacAddress('<?= htmlspecialchars($mac, ENT_QUOTES) ?>', this)" title="Cliquer pour copier l'adresse MAC">
+                                                        <span><?= htmlspecialchars($mac) ?></span>
+                                                        <span style="font-size:10px; opacity:0.75;">📋</span>
+                                                    </button>
+                                                    <div class="device-meta-line">
+                                                        <span class="mini-tag" style="color:#fcd34d; border-color:rgba(245,158,11,0.35);">🔑 <?= htmlspecialchars($d['device_key']) ?></span>
+                                                        <span class="mini-tag">PIN: <?= htmlspecialchars($d['parent_control'] ?? '0000') ?></span>
+                                                        <span class="mini-tag">v<?= htmlspecialchars($d['app_version'] ?? '1.2.8') ?></span>
+                                                    </div>
+                                                    <?php if (!empty($devModel)): ?>
+                                                        <div style="font-size:11.5px; color:#e2e8f0; margin-top:5px; font-weight:600;">
+                                                            🔹 <?= $devModel ?>
+                                                        </div>
+                                                    <?php endif; ?>
+                                                    <div style="font-size:10.5px; color:var(--muted); margin-top:4px;">
+                                                        🕒 Vu : <?= $lastSeenText ?>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <?php if (!empty($devModel)): ?>
-                                                <div style="font-size:11px; color:#cbd5e1; margin-top:3px; font-weight:600;">🔹 <?= $devModel ?></div>
-                                            <?php endif; ?>
-                                            <?php
-                                                $lastSeenTs = !empty($d['last_seen']) ? strtotime($d['last_seen']) : 0;
-                                                $lastSeenText = ($lastSeenTs > 0) ? date('d/m/Y H:i', $lastSeenTs) : 'Non connecté';
-                                            ?>
-                                            <div style="font-size:10px; color:var(--muted); margin-top:3px;">🕒 Vu : <?= $lastSeenText ?></div>
                                         </td>
-                                        <td>
-                                            <span class="key-badge"><?= htmlspecialchars($d['device_key']) ?></span>
-                                            <div style="font-size:11px; color:var(--muted); margin-top:2px;">Pin: <?= htmlspecialchars($d['parent_control'] ?? '0000') ?></div>
-                                        </td>
+
                                         <td>
                                             <?php if (!empty($d['reseller_name'])): ?>
-                                                <div style="display:flex; align-items:center; gap:6px;">
-                                                    <span style="font-size:15px;">👤</span>
+                                                <div style="display:flex; align-items:center; gap:8px;">
+                                                    <span style="width:28px; height:28px; border-radius:8px; background:rgba(139,92,246,0.2); border:1px solid rgba(139,92,246,0.4); display:flex; align-items:center; justify-content:center; font-size:14px;">👤</span>
                                                     <div>
-                                                        <strong style="color:#c4b5fd; font-size:13px;"><?= htmlspecialchars($d['reseller_name']) ?></strong>
-                                                        <div style="font-size:10.5px; color:var(--muted);">@<?= htmlspecialchars($d['reseller_username'] ?? '') ?></div>
+                                                        <strong style="color:#d8b4fe; font-size:12.5px; display:block;"><?= htmlspecialchars($d['reseller_name']) ?></strong>
+                                                        <span style="font-size:10.5px; color:var(--muted);">@<?= htmlspecialchars($d['reseller_username'] ?? '') ?></span>
                                                     </div>
                                                 </div>
-                                                <span class="badge" style="background:rgba(139,92,246,0.18); color:#c4b5fd; border:1px solid rgba(139,92,246,0.4); font-size:10px; margin-top:4px;">
-                                                    Revendeur #<?= (int)$d['reseller_id'] ?>
-                                                </span>
                                             <?php else: ?>
-                                                <div style="display:flex; align-items:center; gap:6px;">
-                                                    <span style="font-size:15px;">🛡️</span>
+                                                <div style="display:flex; align-items:center; gap:8px;">
+                                                    <span style="width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; font-size:13px;">🛡️</span>
                                                     <div>
-                                                        <strong style="color:#94a3b8; font-size:12.5px;">Direct / Super Admin</strong>
-                                                        <div style="font-size:10.5px; color:var(--muted);">Sans revendeur</div>
+                                                        <strong style="color:#cbd5e1; font-size:12.5px; display:block;">Direct Admin</strong>
+                                                        <span style="font-size:10.5px; color:var(--muted);">Client direct</span>
                                                     </div>
                                                 </div>
                                             <?php endif; ?>
                                         </td>
-                                        <td>
-                                            <span class="status-pill <?= $statusClass ?>"><?= $statusText ?></span>
-                                            <div style="font-size:12px; margin-top:4px; font-weight:600;">
-                                                Expires: <?= htmlspecialchars($d['expire_date']) ?>
+
+                                        <td style="white-space:nowrap;">
+                                            <span class="status-pill <?= $statusClass ?>"><?= $statusLabel ?></span>
+                                            <div style="font-size:12.5px; margin-top:6px; font-weight:700; color:#fff;">
+                                                <?= $isLifetime ? '2099-12-31' : htmlspecialchars($expDate) ?>
                                             </div>
+                                            <div style="font-size:11px; color:<?= $rowState === 'expired' || $rowState === 'deleted' ? '#fca5a5' : 'var(--muted)' ?>; margin-top:2px;">
+                                                <?= htmlspecialchars($daysInfo) ?>
+                                            </div>
+                                            <?php if ($rowState === 'deleted' && !empty($d['deleted_at'])): ?>
+                                                <div style="font-size:10px; color:#f87171; margin-top:2px;">
+                                                    Suppr. <?= htmlspecialchars(date('d/m/Y', strtotime($d['deleted_at']))) ?>
+                                                </div>
+                                            <?php endif; ?>
                                         </td>
+
                                         <td>
                                             <?php if (empty($devPlaylists)): ?>
-                                                <span style="color:var(--muted); font-size:12px;">No Playlist Linked</span>
+                                                <div style="color:var(--muted); font-size:11.5px; margin-bottom:6px;">Aucune playlist liée</div>
                                             <?php else: ?>
                                                 <?php foreach ($devPlaylists as $pl): ?>
-                                                    <div style="margin-bottom: 4px;">
-                                                        <strong><?= htmlspecialchars($pl['name']) ?></strong>
-                                                        <span style="font-size:10px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.08);">
-                                                            <?= strtoupper(htmlspecialchars($pl['type'])) ?>
-                                                        </span>
-                                                        <form method="post" onsubmit="return confirm('Remove playlist <?= htmlspecialchars($pl['name']) ?>?');" style="display:inline;">
-                                                            <input type="hidden" name="form_type" value="delete_playlist">
-                                                            <input type="hidden" name="playlist_id" value="<?= $pl['id'] ?>">
-                                                            <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
-                                                            <button type="submit" style="background:none; border:none; color:#ef4444; cursor:pointer; font-size:11px; margin-left:4px;">✕</button>
-                                                        </form>
+                                                    <div class="playlist-chip">
+                                                        <div class="playlist-chip-info">
+                                                            <div class="playlist-chip-title" title="<?= htmlspecialchars($pl['name']) ?>">
+                                                                <?= (!empty($pl['is_protected']) && $pl['is_protected'] === '1') ? '🔒 ' : '' ?><?= htmlspecialchars($pl['name']) ?>
+                                                            </div>
+                                                            <div class="playlist-chip-sub">
+                                                                <span class="type-tag <?= strtolower($pl['type']) === 'ibo' ? 'ibo' : 'm3u' ?>">
+                                                                    <?= strtolower($pl['type']) === 'ibo' ? 'XTREAM' : 'M3U' ?>
+                                                                </span>
+                                                                <?php if (!empty($pl['username'])): ?>
+                                                                    <span>@<?= htmlspecialchars($pl['username']) ?></span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        </div>
+                                                        <div class="chip-actions">
+                                                            <button type="button" class="icon-btn-sm" title="Éditer ou changer cette playlist"
+                                                                    onclick='openEditPlaylistModal(<?= json_encode($pl, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>)'>
+                                                                ✏️
+                                                            </button>
+                                                            <form method="post" onsubmit="return confirm('Supprimer la playlist <?= htmlspecialchars($pl['name'], ENT_QUOTES) ?> ?');" style="display:inline;">
+                                                                <input type="hidden" name="form_type" value="delete_playlist">
+                                                                <input type="hidden" name="playlist_id" value="<?= (int)$pl['id'] ?>">
+                                                                <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                                <button type="submit" class="icon-btn-sm danger" title="Supprimer cette playlist">✕</button>
+                                                            </form>
+                                                        </div>
                                                     </div>
                                                 <?php endforeach; ?>
                                             <?php endif; ?>
+                                            <?php if ($rowState !== 'deleted'): ?>
+                                                <button type="button" class="btn-add-pl-inline" onclick="openQuickAddPlaylistModal('<?= htmlspecialchars($mac, ENT_QUOTES) ?>')">
+                                                    ➕ Ajouter / Changer liste
+                                                </button>
+                                            <?php endif; ?>
                                         </td>
+
                                         <td>
-                                            <!-- Quick Activation Buttons -->
-                                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                                <!-- Trial 7 Days -->
-                                                <form method="post" style="display:inline;">
-                                                    <input type="hidden" name="form_type" value="activate_sub">
-                                                    <input type="hidden" name="device_id" value="<?= $dId ?>">
-                                                    <input type="hidden" name="sub_type" value="trial_7d">
-                                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
-                                                    <button type="submit" class="btn btn-warning btn-sm" title="Activate 7 Days Trial">⚡ 7D Trial</button>
-                                                </form>
-
-                                                <!-- 1 Year -->
-                                                <form method="post" onsubmit="return confirm('Activate 1 Year subscription?<?= ($role === 'reseller') ? ' (Deducts 1 Credit)' : '' ?>');" style="display:inline;">
-                                                    <input type="hidden" name="form_type" value="activate_sub">
-                                                    <input type="hidden" name="device_id" value="<?= $dId ?>">
-                                                    <input type="hidden" name="sub_type" value="sub_1y">
-                                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
-                                                    <button type="submit" class="btn btn-success btn-sm" title="Activate 1 Year Subscription">💎 1 Year</button>
-                                                </form>
-
-                                                <!-- Lifetime -->
-                                                <form method="post" onsubmit="return confirm('Activate Lifetime subscription?<?= ($role === 'reseller') ? ' (Deducts 2 Credits)' : '' ?>');" style="display:inline;">
-                                                    <input type="hidden" name="form_type" value="activate_sub">
-                                                    <input type="hidden" name="device_id" value="<?= $dId ?>">
-                                                    <input type="hidden" name="sub_type" value="sub_lifetime">
-                                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
-                                                    <button type="submit" class="btn btn-sm" title="Activate Lifetime">♾️ Lifetime</button>
-                                                </form>
-                                            </div>
+                                            <?php if ($rowState === 'deleted'): ?>
+                                                <span style="font-size:11.5px; color:#f87171;">Compte désactivé (Corbeille)</span>
+                                            <?php else: ?>
+                                                <div style="display:flex; gap:5px; flex-wrap:wrap; max-width:170px;">
+                                                    <form method="post" style="display:inline;">
+                                                        <input type="hidden" name="form_type" value="activate_sub">
+                                                        <input type="hidden" name="device_id" value="<?= $dId ?>">
+                                                        <input type="hidden" name="sub_type" value="trial_7d">
+                                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                        <button type="submit" class="btn btn-warning btn-sm" title="Activer Essai 7 Jours">⚡ 7J</button>
+                                                    </form>
+                                                    <form method="post" onsubmit="return confirm('Activer abonnement 1 An ?<?= ($role === 'reseller') ? ' (Déduit 1 Crédit)' : '' ?>');" style="display:inline;">
+                                                        <input type="hidden" name="form_type" value="activate_sub">
+                                                        <input type="hidden" name="device_id" value="<?= $dId ?>">
+                                                        <input type="hidden" name="sub_type" value="sub_1y">
+                                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                        <button type="submit" class="btn btn-success btn-sm" title="Activer 1 An">💎 1 An</button>
+                                                    </form>
+                                                    <form method="post" onsubmit="return confirm('Activer abonnement Lifetime ?<?= ($role === 'reseller') ? ' (Déduit 2 Crédits)' : '' ?>');" style="display:inline;">
+                                                        <input type="hidden" name="form_type" value="activate_sub">
+                                                        <input type="hidden" name="device_id" value="<?= $dId ?>">
+                                                        <input type="hidden" name="sub_type" value="sub_lifetime">
+                                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                        <button type="submit" class="btn btn-sm" title="Activer Lifetime VIP">♾️</button>
+                                                    </form>
+                                                </div>
+                                            <?php endif; ?>
                                         </td>
-                                        <td>
-                                            <div style="display:flex; gap:6px;">
-                                                <!-- Edit Device Modal Button -->
-                                                <button type="button" class="btn btn-secondary btn-sm" onclick="openEditModal(<?= htmlspecialchars(json_encode($d)) ?>)">✏️ Edit</button>
 
-                                                <!-- Toggle Block -->
-                                                <form method="post" style="display:inline;">
-                                                    <input type="hidden" name="form_type" value="activate_sub">
-                                                    <input type="hidden" name="device_id" value="<?= $dId ?>">
-                                                    <input type="hidden" name="sub_type" value="toggle_status">
-                                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
-                                                    <button type="submit" class="btn btn-secondary btn-sm" title="Block/Unblock"><?= $d['status'] === 'blocked' ? '🔓' : '🔒' ?></button>
-                                                </form>
-
-                                                <!-- Delete Device -->
-                                                <form method="post" onsubmit="return confirm('Delete device <?= htmlspecialchars($mac) ?> and all its playlists?');" style="display:inline;">
-                                                    <input type="hidden" name="form_type" value="delete_device">
-                                                    <input type="hidden" name="device_id" value="<?= $dId ?>">
-                                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
-                                                    <button type="submit" class="btn btn-danger btn-sm" title="Delete">🗑️</button>
-                                                </form>
+                                        <td style="text-align:right; white-space:nowrap;">
+                                            <div style="display:inline-flex; gap:6px; align-items:center;">
+                                                <?php if ($rowState === 'deleted'): ?>
+                                                    <form method="post" style="display:inline;">
+                                                        <input type="hidden" name="form_type" value="restore_device">
+                                                        <input type="hidden" name="device_id" value="<?= $dId ?>">
+                                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                        <button type="submit" class="btn btn-success btn-sm" title="Restaurer cet appareil">♻️ Restaurer</button>
+                                                    </form>
+                                                    <form method="post" onsubmit="return confirm('SUPPRESSION DÉFINITIVE : Supprimer complètement <?= htmlspecialchars($mac, ENT_QUOTES) ?> et ses playlists de la base ?');" style="display:inline;">
+                                                        <input type="hidden" name="form_type" value="purge_device">
+                                                        <input type="hidden" name="device_id" value="<?= $dId ?>">
+                                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                        <button type="submit" class="btn btn-danger btn-sm" title="Purger définitivement">❌</button>
+                                                    </form>
+                                                <?php else: ?>
+                                                    <button type="button" class="btn btn-secondary btn-sm" onclick='openEditModal(<?= json_encode($d, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>)' title="Modifier l'appareil">
+                                                        ✏️
+                                                    </button>
+                                                    <form method="post" style="display:inline;">
+                                                        <input type="hidden" name="form_type" value="activate_sub">
+                                                        <input type="hidden" name="device_id" value="<?= $dId ?>">
+                                                        <input type="hidden" name="sub_type" value="toggle_status">
+                                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                        <button type="submit" class="btn btn-secondary btn-sm" title="<?= $rawStatus === 'blocked' ? 'Débloquer ce compte' : 'Bloquer ce compte' ?>">
+                                                            <?= $rawStatus === 'blocked' ? '🔓' : '🔒' ?>
+                                                        </button>
+                                                    </form>
+                                                    <form method="post" onsubmit="return confirm('Déplacer le compte <?= htmlspecialchars($mac, ENT_QUOTES) ?> dans les comptes supprimés ? Il sera immédiatement déconnecté.');" style="display:inline;">
+                                                        <input type="hidden" name="form_type" value="delete_device">
+                                                        <input type="hidden" name="device_id" value="<?= $dId ?>">
+                                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                                        <button type="submit" class="btn btn-danger btn-sm" title="Supprimer (Corbeille)">🗑️</button>
+                                                    </form>
+                                                <?php endif; ?>
                                             </div>
                                         </td>
                                     </tr>
@@ -1769,52 +2603,253 @@ input:focus, select:focus, textarea:focus {
                         </tbody>
                     </table>
                 </div>
+
+                <!-- Pagination Footer -->
+                <div class="crm-pagination">
+                    <div class="pagination-info">
+                        Affichage de <strong><?= $showFrom ?></strong> à <strong><?= $showTo ?></strong> sur <strong><?= $totalMatching ?></strong> appareil<?= $totalMatching > 1 ? 's' : '' ?>
+                        <span style="opacity:0.65;">(Page <?= $curPage ?> / <?= $totalPages ?>)</span>
+                    </div>
+
+                    <?php if ($totalPages > 1): ?>
+                        <div class="pagination-pages">
+                            <a href="<?= htmlspecialchars($buildFilterUrl(['page' => 1])) ?>" class="page-btn <?= $curPage <= 1 ? 'disabled' : '' ?>" title="Première page">«</a>
+                            <a href="<?= htmlspecialchars($buildFilterUrl(['page' => max(1, $curPage - 1)])) ?>" class="page-btn <?= $curPage <= 1 ? 'disabled' : '' ?>" title="Précédente">‹</a>
+
+                            <?php
+                                $startPage = max(1, $curPage - 2);
+                                $endPage = min($totalPages, $curPage + 2);
+                                if ($startPage > 1) {
+                                    echo '<a href="' . htmlspecialchars($buildFilterUrl(['page' => 1])) . '" class="page-btn">1</a>';
+                                    if ($startPage > 2) echo '<span style="color:var(--muted); padding:0 4px;">…</span>';
+                                }
+                                for ($pIdx = $startPage; $pIdx <= $endPage; $pIdx++) {
+                                    $act = ($pIdx === $curPage) ? 'active' : '';
+                                    echo '<a href="' . htmlspecialchars($buildFilterUrl(['page' => $pIdx])) . '" class="page-btn ' . $act . '">' . $pIdx . '</a>';
+                                }
+                                if ($endPage < $totalPages) {
+                                    if ($endPage < $totalPages - 1) echo '<span style="color:var(--muted); padding:0 4px;">…</span>';
+                                    echo '<a href="' . htmlspecialchars($buildFilterUrl(['page' => $totalPages])) . '" class="page-btn">' . $totalPages . '</a>';
+                                }
+                            ?>
+
+                            <a href="<?= htmlspecialchars($buildFilterUrl(['page' => min($totalPages, $curPage + 1)])) ?>" class="page-btn <?= $curPage >= $totalPages ? 'disabled' : '' ?>" title="Suivante">›</a>
+                            <a href="<?= htmlspecialchars($buildFilterUrl(['page' => $totalPages])) ?>" class="page-btn <?= $curPage >= $totalPages ? 'disabled' : '' ?>" title="Dernière page">»</a>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <!-- Edit Device Modal -->
             <div id="editModal" class="modal">
                 <div class="modal-content">
                     <button type="button" class="modal-close" onclick="closeEditModal()">&times;</button>
-                    <h2 style="margin-bottom: 18px;">✏️ Edit Device Settings</h2>
+                    <h2 style="margin-bottom: 18px;">✏️ Modifier l'Appareil &amp; Licence</h2>
                     <form method="post">
                         <input type="hidden" name="form_type" value="edit_device">
                         <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
                         <input type="hidden" id="edit_device_id" name="device_id" value="">
 
                         <div class="form-group">
-                            <label>MAC Address (Hardware Locked)</label>
+                            <label>Adresse MAC</label>
                             <input type="text" id="edit_mac_address" disabled style="opacity: 0.7;">
                         </div>
 
-                        <div class="form-group">
-                            <label for="edit_device_key">Device Key (6-Digit Code)</label>
-                            <input type="text" id="edit_device_key" name="device_key" required>
+                        <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap:12px;">
+                            <div class="form-group">
+                                <label for="edit_device_key">Device Key</label>
+                                <input type="text" id="edit_device_key" name="device_key" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_parent_control">Code Parental PIN</label>
+                                <input type="text" id="edit_parent_control" name="parent_control" maxlength="4" value="0000">
+                            </div>
+                        </div>
+
+                        <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap:12px;">
+                            <div class="form-group">
+                                <label for="edit_expire_date">Date d'Expiration</label>
+                                <input type="date" id="edit_expire_date" name="expire_date" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_status">Statut du Compte</label>
+                                <select id="edit_status" name="status">
+                                    <option value="active">✅ Actif</option>
+                                    <option value="expired">⏰ Expiré (Désactivé)</option>
+                                    <option value="blocked">🔒 Bloqué / Suspendu</option>
+                                    <option value="deleted">🗑️ Supprimé (Corbeille)</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="form-group">
-                            <label for="edit_expire_date">Expiration Date (YYYY-MM-DD)</label>
-                            <input type="date" id="edit_expire_date" name="expire_date" required>
+                            <label for="edit_notes">Notes / Modèle / Info Client</label>
+                            <textarea id="edit_notes" name="notes" rows="2" placeholder="Nom client, téléphone, modèle TV..."></textarea>
                         </div>
+
+                        <button type="submit" class="btn" style="width:100%; margin-top:8px;">💾 Enregistrer les Modifications</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Edit Playlist Modal -->
+            <div id="editPlaylistModal" class="modal">
+                <div class="modal-content" style="max-width: 580px;">
+                    <button type="button" class="modal-close" onclick="closeEditPlaylistModal()">&times;</button>
+                    <h2 style="margin-bottom: 6px;">✏️ Éditer / Changer la Playlist</h2>
+                    <p style="font-size:12.5px; color:var(--muted); margin-bottom:18px;">
+                        Modifiez le serveur DNS, les identifiants Xtream, le lien M3U ou importez un nouveau fichier .m3u.
+                    </p>
+                    <form method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="form_type" value="edit_playlist">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                        <input type="hidden" id="ep_id" name="playlist_id" value="">
+
+                        <div class="grid-2" style="grid-template-columns: 1.4fr 1fr; gap:12px;">
+                            <div class="form-group">
+                                <label for="ep_name">Nom de la Playlist</label>
+                                <input type="text" id="ep_name" name="playlist_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="ep_type">Format / Type</label>
+                                <select id="ep_type" name="playlist_type" onchange="togglePlaylistEditorType('ep')">
+                                    <option value="ibo">⚡ Xtream Codes API</option>
+                                    <option value="m3u">📄 Lien ou Fichier M3U</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Xtream Fields -->
+                        <div id="ep_xtream_fields">
+                            <div class="form-group">
+                                <label for="ep_dns_id">Serveur DNS Enregistré (Optionnel)</label>
+                                <select id="ep_dns_id" name="playlist_dns_id" onchange="syncDnsUrlFromSelect('ep')">
+                                    <option value="0">-- URL Serveur personnalisée ci-dessous --</option>
+                                    <?php foreach ($dnsList as $dnsItem): ?>
+                                        <option value="<?= (int)$dnsItem['id'] ?>" data-url="<?= htmlspecialchars($dnsItem['url']) ?>">
+                                            <?= htmlspecialchars($dnsItem['name']) ?> (<?= htmlspecialchars($dnsItem['url']) ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="ep_server_url">URL du Serveur / DNS Xtream</label>
+                                <input type="url" id="ep_server_url" name="playlist_server_url" placeholder="http://serveur.com:8080">
+                            </div>
+                            <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap:12px;">
+                                <div class="form-group">
+                                    <label for="ep_username">Identifiant (Username)</label>
+                                    <input type="text" id="ep_username" name="playlist_username" placeholder="Username">
+                                </div>
+                                <div class="form-group">
+                                    <label for="ep_password">Mot de passe (Password)</label>
+                                    <input type="text" id="ep_password" name="playlist_password" placeholder="Password">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- M3U Fields -->
+                        <div id="ep_m3u_fields" style="display:none;">
+                            <div class="form-group">
+                                <label for="ep_url">Lien M3U / M3U Plus</label>
+                                <input type="url" id="ep_url" name="playlist_url" placeholder="http://serveur.com/get.php?...">
+                            </div>
+                            <div class="form-group" style="padding:12px; background:rgba(255,255,255,0.03); border:1px dashed rgba(139,92,246,0.4); border-radius:10px;">
+                                <label for="ep_file" style="margin-bottom:6px;">Ou remplacer par un fichier .m3u local (Optionnel)</label>
+                                <input type="file" id="ep_file" name="playlist_file" accept=".m3u,.m3u8,.txt" style="padding:8px;">
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="display:flex; align-items:center; gap:10px;">
+                            <input type="checkbox" id="ep_is_protected" name="playlist_is_protected" value="1" style="width:18px; height:18px; min-height:auto;">
+                            <label for="ep_is_protected" style="margin:0; cursor:pointer;">🔒 Protéger cette playlist par code parental</label>
+                        </div>
+
+                        <button type="submit" class="btn" style="width:100%; padding:13px; font-weight:800;">
+                            💾 Sauvegarder la Playlist
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Quick Add Playlist Modal -->
+            <div id="quickAddPlaylistModal" class="modal">
+                <div class="modal-content" style="max-width: 580px;">
+                    <button type="button" class="modal-close" onclick="closeQuickAddPlaylistModal()">&times;</button>
+                    <h2 style="margin-bottom: 6px;">➕ Ajouter une Playlist sur l'Appareil</h2>
+                    <p style="font-size:12.5px; color:var(--muted); margin-bottom:18px;">
+                        Liez instantanément un nouvel abonnement Xtream ou M3U à l'adresse MAC sélectionnée.
+                    </p>
+                    <form method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="form_type" value="quick_add_playlist">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
 
                         <div class="form-group">
-                            <label for="edit_status">Account Status</label>
-                            <select id="edit_status" name="status">
-                                <option value="active">Active</option>
-                                <option value="blocked">Blocked / Suspended</option>
-                            </select>
+                            <label for="qa_mac">Adresse MAC cible</label>
+                            <input type="text" id="qa_mac" name="target_mac" readonly style="font-family:'JetBrains Mono', monospace; color:#c4b5fd; font-weight:700;">
                         </div>
 
-                        <div class="form-group">
-                            <label for="edit_parent_control">Parental Control PIN</label>
-                            <input type="text" id="edit_parent_control" name="parent_control" maxlength="4" value="0000">
+                        <div class="grid-2" style="grid-template-columns: 1.4fr 1fr; gap:12px;">
+                            <div class="form-group">
+                                <label for="qa_name">Nom de la Playlist</label>
+                                <input type="text" id="qa_name" name="playlist_name" value="VIP IPTV" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="qa_type">Format / Type</label>
+                                <select id="qa_type" name="playlist_type" onchange="togglePlaylistEditorType('qa')">
+                                    <option value="ibo">⚡ Xtream Codes API</option>
+                                    <option value="m3u">📄 Lien ou Fichier M3U</option>
+                                </select>
+                            </div>
                         </div>
 
-                        <div class="form-group">
-                            <label for="edit_notes">Notes / Customer Info</label>
-                            <textarea id="edit_notes" name="notes" rows="2" placeholder="Customer name, phone number, notes..."></textarea>
+                        <div id="qa_xtream_fields">
+                            <div class="form-group">
+                                <label for="qa_dns_id">Serveur DNS Enregistré</label>
+                                <select id="qa_dns_id" name="playlist_dns_id" onchange="syncDnsUrlFromSelect('qa')">
+                                    <option value="0">-- Saisir URL personnalisée ci-dessous --</option>
+                                    <?php foreach ($dnsList as $dnsItem): ?>
+                                        <option value="<?= (int)$dnsItem['id'] ?>" data-url="<?= htmlspecialchars($dnsItem['url']) ?>">
+                                            <?= htmlspecialchars($dnsItem['name']) ?> (<?= htmlspecialchars($dnsItem['url']) ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="qa_server_url">URL du Serveur Xtream</label>
+                                <input type="url" id="qa_server_url" name="playlist_server_url" placeholder="http://serveur.com:8080">
+                            </div>
+                            <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap:12px;">
+                                <div class="form-group">
+                                    <label for="qa_username">Identifiant</label>
+                                    <input type="text" id="qa_username" name="playlist_username" placeholder="Username">
+                                </div>
+                                <div class="form-group">
+                                    <label for="qa_password">Mot de passe</label>
+                                    <input type="text" id="qa_password" name="playlist_password" placeholder="Password">
+                                </div>
+                            </div>
                         </div>
 
-                        <button type="submit" class="btn" style="width:100%; margin-top:8px;">Save Device Changes</button>
+                        <div id="qa_m3u_fields" style="display:none;">
+                            <div class="form-group">
+                                <label for="qa_url">Lien URL M3U / M3U8</label>
+                                <input type="url" id="qa_url" name="playlist_url" placeholder="http://serveur.com/get.php?...">
+                            </div>
+                            <div class="form-group" style="padding:12px; background:rgba(255,255,255,0.03); border:1px dashed rgba(139,92,246,0.4); border-radius:10px;">
+                                <label for="qa_file" style="margin-bottom:6px;">Ou Uploader un Fichier .m3u</label>
+                                <input type="file" id="qa_file" name="playlist_file" accept=".m3u,.m3u8,.txt" style="padding:8px;">
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="display:flex; align-items:center; gap:10px;">
+                            <input type="checkbox" id="qa_is_protected" name="playlist_is_protected" value="1" style="width:18px; height:18px; min-height:auto;">
+                            <label for="qa_is_protected" style="margin:0; cursor:pointer;">🔒 Protéger par code parental</label>
+                        </div>
+
+                        <button type="submit" class="btn" style="width:100%; padding:13px; font-weight:800;">
+                            🚀 Envoyer la Playlist vers l'Appareil
+                        </button>
                     </form>
                 </div>
             </div>
@@ -2037,11 +3072,24 @@ input:focus, select:focus, textarea:focus {
         <?php elseif ($activeTab === 'lines' && $role === 'admin'): ?>
             <!-- Line Activity Tracker -->
             <div class="card">
-                <h2>📈 Real-Time Line &amp; Device Activity</h2>
+                <h2>Activité des appareils · <?= $lineCount ?> lignes</h2>
+                <form method="get"><input type="hidden" name="tab" value="lines">
+                    <label>Trier par <select name="line_sort">
+                    <?php foreach (['recent'=>'Plus récentes','old'=>'Plus anciennes','ip'=>'Adresse IP','mac'=>'Adresse MAC'] as $key=>$label): ?>
+                    <option value="<?= $key ?>" <?= $key === $lineSort ? 'selected' : '' ?>><?= $label ?></option>
+                    <?php endforeach; ?></select></label><button class="btn btn-sm">Trier</button>
+                </form>
+                <form method="post">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                <input type="hidden" name="form_type" value="bulk_lines">
+                <label>Nouvelle IP des lignes sélectionnées <input name="new_ip" placeholder="IPv4 ou IPv6"></label>
+                <button class="btn btn-sm" name="line_operation" value="edit">Modifier la sélection</button>
+                <button class="btn btn-danger btn-sm" name="line_operation" value="delete" onclick="return confirm('Supprimer les lignes sélectionnées de l’historique ?')">Supprimer la sélection</button>
                 <div class="table-wrapper">
                     <table>
                         <thead>
                             <tr>
+                                <th><input type="checkbox" aria-label="Sélectionner toute la page" onchange="this.form.querySelectorAll('[name=&quot;line_ids[]&quot;]').forEach(box => box.checked = this.checked)"></th>
                                 <th>MAC Address</th>
                                 <th>Action / Stream</th>
                                 <th>Client IP</th>
@@ -2056,7 +3104,7 @@ input:focus, select:focus, textarea:focus {
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($recentLines as $line): ?>
-                                    <tr>
+                                    <tr><td><input type="checkbox" name="line_ids[]" value="<?= (int)$line['id'] ?>" aria-label="Sélectionner la ligne <?= (int)$line['id'] ?>"></td>
                                         <td><span class="mac-badge"><?= htmlspecialchars($line['mac_address']) ?></span></td>
                                         <td><span class="status-pill status-active"><?= htmlspecialchars($line['stream_type'] ?: 'Handshake') ?></span></td>
                                         <td><code><?= htmlspecialchars($line['ip_address'] ?? 'N/A') ?></code></td>
@@ -2068,8 +3116,14 @@ input:focus, select:focus, textarea:focus {
                         </tbody>
                     </table>
                 </div>
+                </form>
+                <nav aria-label="Pagination des adresses IP">
+                    <?php $pageUrl = '?tab=lines&amp;line_sort=' . rawurlencode($lineSort) . '&amp;line_page='; ?>
+                    <?php if ($linePage > 1): ?><a href="<?= $pageUrl . ($linePage - 1) ?>">Précédente</a><?php endif; ?>
+                    Page <?= $linePage ?> sur <?= $linePages ?>
+                    <?php if ($linePage < $linePages): ?><a href="<?= $pageUrl . ($linePage + 1) ?>">Suivante</a><?php endif; ?>
+                </nav>
             </div>
-
         <?php elseif ($activeTab === 'orders' && $role === 'admin'): ?>
             <!-- Orders & Activations Management -->
             <div class="card">
@@ -2977,6 +4031,93 @@ function openEditModal(device) {
 
 function closeEditModal() {
     document.getElementById('editModal').classList.remove('open');
+}
+
+function togglePlaylistEditorType(prefix) {
+    const typeEl = document.getElementById(prefix + '_type');
+    const xtreamBox = document.getElementById(prefix + '_xtream_fields');
+    const m3uBox = document.getElementById(prefix + '_m3u_fields');
+    if (!typeEl || !xtreamBox || !m3uBox) return;
+    if (typeEl.value === 'ibo') {
+        xtreamBox.style.display = 'block';
+        m3uBox.style.display = 'none';
+    } else {
+        xtreamBox.style.display = 'none';
+        m3uBox.style.display = 'block';
+    }
+}
+
+function syncDnsUrlFromSelect(prefix) {
+    const sel = document.getElementById(prefix + '_dns_id');
+    const srvInput = document.getElementById(prefix + '_server_url');
+    if (!sel || !srvInput) return;
+    const opt = sel.options[sel.selectedIndex];
+    const url = opt ? opt.getAttribute('data-url') : '';
+    if (url) {
+        srvInput.value = url;
+    }
+}
+
+function openEditPlaylistModal(pl) {
+    document.getElementById('ep_id').value = pl.id || '';
+    document.getElementById('ep_name').value = pl.name || '';
+    const pType = (pl.type && pl.type.toLowerCase() === 'ibo') ? 'ibo' : 'm3u';
+    document.getElementById('ep_type').value = pType;
+    document.getElementById('ep_dns_id').value = pl.dns_id ? String(pl.dns_id) : '0';
+
+    let serverUrl = '';
+    if (pl.url) {
+        try {
+            const u = new URL(pl.url);
+            serverUrl = u.origin;
+        } catch (e) {
+            serverUrl = pl.url.split('/player_api.php')[0] || '';
+        }
+    }
+    document.getElementById('ep_server_url').value = serverUrl;
+    document.getElementById('ep_username').value = pl.username || '';
+    document.getElementById('ep_password').value = pl.password || '';
+    document.getElementById('ep_url').value = pl.url || '';
+    document.getElementById('ep_is_protected').checked = (String(pl.is_protected || '0') === '1');
+    togglePlaylistEditorType('ep');
+    document.getElementById('editPlaylistModal').classList.add('open');
+}
+
+function closeEditPlaylistModal() {
+    document.getElementById('editPlaylistModal').classList.remove('open');
+}
+
+function openQuickAddPlaylistModal(mac) {
+    document.getElementById('qa_mac').value = mac;
+    document.getElementById('qa_type').value = 'ibo';
+    document.getElementById('qa_name').value = 'VIP IPTV';
+    document.getElementById('qa_username').value = '';
+    document.getElementById('qa_password').value = '';
+    document.getElementById('qa_url').value = '';
+    document.getElementById('qa_is_protected').checked = false;
+    syncDnsUrlFromSelect('qa');
+    togglePlaylistEditorType('qa');
+    document.getElementById('quickAddPlaylistModal').classList.add('open');
+}
+
+function closeQuickAddPlaylistModal() {
+    document.getElementById('quickAddPlaylistModal').classList.remove('open');
+}
+
+function copyMacAddress(mac, btn) {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(mac).then(() => {
+            const orig = btn.innerHTML;
+            btn.innerHTML = '✅ Copié !';
+            btn.style.borderColor = '#10b981';
+            btn.style.color = '#34d399';
+            setTimeout(() => {
+                btn.innerHTML = orig;
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }, 1400);
+        });
+    }
 }
 </script>
 

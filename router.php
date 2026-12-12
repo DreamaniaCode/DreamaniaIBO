@@ -8,6 +8,11 @@ declare(strict_types=1);
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 
+if (str_starts_with(rawurldecode($uri), '/data/playlists/')) {
+    require __DIR__ . '/api.php';
+    exit;
+}
+
 // Serve existing static files directly
 if ($uri !== '/' && file_exists(__DIR__ . $uri) && !is_dir(__DIR__ . $uri)) {
     return false;

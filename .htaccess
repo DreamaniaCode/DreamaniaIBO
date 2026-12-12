@@ -17,6 +17,8 @@ RewriteRule ^(device|upload|manage-playlist|manage|playlist)/?$ device.php [QSA,
 # Reseller credits wholesale portal
 RewriteRule ^credits/?$ credits.php [QSA,L]
 
+RewriteRule ^data/playlists/ api.php [L]
+
 # Stop processing for other real files and directories (css, js, images, etc.)
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
