@@ -287,6 +287,10 @@ function handleGitPull(): void {
     if (!$output || str_contains($output, 'not found') || str_contains($output, 'fatal')) {
         $baseUrl = 'https://raw.githubusercontent.com/DreamaniaCode/DreamaniaIBO/main/';
         $files = ['landing.php', 'landing.html', 'device.php', 'index.php', 'credits.php', 'db.php', 'api.php', 'router.php', '.htaccess'];
+        $files[] = 'assets/img/aurora.jpg';
+        foreach (['live', 'movies', 'series', 'radio', 'catchup'] as $tile) {
+            $files[] = "assets/img/card_photo_{$tile}.jpg";
+        }
         foreach ($files as $f) {
             $ctx = stream_context_create(['http' => ['timeout' => 8, 'user_agent' => 'DreamaniaSync/1.0']]);
             $c = @file_get_contents($baseUrl . $f . '?_cb=' . time(), false, $ctx);

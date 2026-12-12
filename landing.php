@@ -35,13 +35,12 @@ $phone = preg_replace('/\D/', '', $paymentConfig['whatsapp_number'] ?? '');
 $canonical = $officialDomain . '/' . ($en ? '?lang=en' : '');
 $title = $t('Dreamania Player – Lecteur IPTV pour Android TV et Fire TV', 'Dreamania Player – IPTV player for Android TV and Fire TV');
 $description = $t('Téléchargez Dreamania Player pour Android TV, Google TV et Fire TV. Gérez vos playlists M3U et Xtream, consultez le guide TV et activez votre licence.', 'Download Dreamania Player for Android TV, Google TV and Fire TV. Manage M3U and Xtream playlists, browse the TV guide and activate your license.');
-$screens = [
-    'vod_movies' => $t('Films', 'Movies'),
-    'livetv_guide' => $t('Guide TV', 'TV guide'),
-    'series_detail' => $t('Séries', 'Series'),
-    'player_osd' => $t('Lecture', 'Playback'),
-    'themes_showcase' => $t('Thèmes', 'Themes'),
-    'hero_dashboard' => $t('Menu', 'Menu')
+$tiles = [
+    'live' => ['TV en direct', 'Guide des programmes', $t('Parcourez vos chaînes et consultez le guide des programmes.', 'Browse your channels and the programme guide.')],
+    'movies' => ['Films', 'À la demande', $t('Explorez les films à la demande de votre playlist.', 'Explore on-demand movies from your playlist.')],
+    'series' => ['Séries', 'Saisons et épisodes', $t('Retrouvez vos séries par saison et par épisode.', 'Browse series by season and episode.')],
+    'radio' => ['Radio', 'Stations en direct', $t('Écoutez les stations de radio de votre liste.', 'Listen to radio stations from your playlist.')],
+    'catchup' => ['Replay', 'Programmes passés', $t('Revoir un programme dépend des archives de votre fournisseur.', 'Catch-up depends on your provider’s archive.')]
 ];
 ?>
 <!doctype html>
@@ -51,7 +50,7 @@ $screens = [
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= $title ?></title>
 <meta name="description" content="<?= $description ?>">
-<meta name="theme-color" content="#07111e">
+<meta name="theme-color" content="#050617">
 <link rel="canonical" href="<?= $canonical ?>">
 <link rel="alternate" hreflang="fr" href="<?= $officialDomain ?>/">
 <link rel="alternate" hreflang="en" href="<?= $officialDomain ?>/?lang=en">
@@ -60,58 +59,79 @@ $screens = [
 <meta property="og:description" content="<?= $description ?>">
 <meta property="og:url" content="<?= $canonical ?>">
 <meta property="og:type" content="website">
-<meta property="og:image" content="<?= $officialDomain ?>/assets/img/screenshots/screen_vod_movies.png">
+<meta property="og:image" content="<?= $officialDomain ?>/assets/img/aurora.jpg">
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;--mint:#73f4d3;--ink:#07111e;--line:#293849;--muted:#b3c2d3}
+:root{color-scheme:dark;--cyan:#28e9ff;--ink:#050617;--line:#292b4b;--muted:#c0c5df}
 body{margin:0;background:var(--ink);color:#f7faff;font:16px/1.6 Inter,"Segoe UI",sans-serif}
 .wrap{width:min(1220px,90%);margin:auto}
 a,button,summary{color:inherit;cursor:pointer;text-decoration:none}
 button{font:inherit;border:0;background:none;padding:0}
-a:hover,summary:hover,button:hover,.accent{color:var(--mint)}
+a:hover,summary:hover,button:hover,.accent{color:var(--cyan)}
 :focus-visible{outline:3px solid #ffc978;outline-offset:4px}
 header,footer,.strip,details{border-bottom:1px solid var(--line)}
 nav,.row,footer .wrap,.strip .wrap,.brand,.actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
-nav,footer .wrap,.strip .wrap{justify-content:space-between;padding:22px 0}
+nav,footer .wrap,.strip .wrap{justify-content:space-between;padding:14px 0}
 nav,footer{font-size:14px;font-weight:600}
 .brand{font-size:21px;letter-spacing:-.8px;gap:10px}
-.brand img{border-radius:11px}
-.btn{display:inline-flex;justify-content:center;align-items:center;gap:12px;border:1px solid #486075;border-radius:10px;padding:12px 20px;font-weight:650;min-height:46px}
-.btn:hover{background:#162a3d}
-.primary{background:var(--mint);color:#042522;border-color:transparent}
-.primary:hover{background:#a1ffe7;color:#041915}
-.hero{background:radial-gradient(ellipse at 83% 48%,#174452 0,transparent 46%),linear-gradient(115deg,#07111e 35%,#101e39)}
-.split{display:grid;grid-template-columns: 42fr 58fr;gap:5%;align-items:center;padding:clamp(60px,8vw,125px) 0}
+.brand img{width:165px;height:auto;display:block}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:10px;border:1px solid #888ebb;border-radius:12px;padding:13px 19px;font-weight:650;min-height:46px;background:#080b26ab}
+.btn:hover{background:#1c2051}
+.primary{background:linear-gradient(110deg,#08ecff,#59b5ff);color:#020927;border:0;box-shadow:0 8px 30px #008fff36}
+.primary:hover{color:#020927;background:#7cfaff}
+nav .btn{border-color:#7763fb;background:#5039b6;padding:9px 18px}
+.hero{background:linear-gradient(90deg,#030516ed 0%,#04051bb3 33%,transparent 75%),linear-gradient(0deg,#050617 0%,transparent 24%),url('/assets/img/aurora.jpg') center/cover}
+.split{display:grid;grid-template-columns:41fr 59fr;gap:4%;align-items:center;padding:clamp(65px,7vw,104px) 0}
 h1,h2,h3,p,figure{margin:0}
-h1,h2{font-weight:700;line-height:1.06;letter-spacing:-.052em;text-wrap:balance}
-h1{font-size:clamp(44px,4.1vw,60px);margin:18px 0 24px}
+h1,h2{font-weight:750;line-height:1.04;letter-spacing:-.05em;text-wrap:balance}
+h1{font-size:clamp(64px,6.4vw,96px);margin:16px 0 24px}
+h1 span{background:linear-gradient(103deg,#11f4ff,#479fff 52%,#ab75ff);background-clip:text;color:transparent}
 h2{font-size:clamp(34px,3.6vw,56px);margin:12px 0 30px}
 h3{font-size:21px;letter-spacing:-.025em}
 p,small,footer,figcaption{color:var(--muted)}
 p{max-width:60ch}
-.eyebrow{color:var(--mint);font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.eyebrow{color:var(--cyan);font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
 .lead{font-size:clamp(17px,1.35vw,20px);max-width:42ch}
 .actions{gap:12px;margin:30px 0 18px}
-.copy{color:var(--mint);padding:6px;font-weight:700;letter-spacing:.06em}
-.tv{padding:6px;border-radius:15px;background:linear-gradient(145deg,#8dabb9,#233140 30%,#030911 75%,#455464);box-shadow:0 36px 55px -24px #0009}
-.tv img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px}
-figure{min-width:0}
-figcaption{display:flex;justify-content:center;gap:6px 15px;flex-wrap:wrap;margin-top:24px;font-size:14px}
-figcaption button{padding:8px 2px;border-bottom:2px solid transparent}
-[aria-pressed=true]{color:var(--mint);border-color:currentColor}
+.copy{color:var(--cyan);padding:6px;font-weight:700;letter-spacing:.06em}
+.tv{position:relative;background:#081323;border:5px solid #090b11;outline:1px solid #9cacc8;border-radius:10px;aspect-ratio:16/9;box-shadow:0 28px 40px #0009,0 0 45px #462bff45;display:flex;flex-direction:column;gap:1.5cqw;padding:1.7cqw;font-size:1.25cqw;color:white}
+.tv:before,.tv:after{content:"";position:absolute;top:101%;width:11%;height:4%;background:linear-gradient(#768194,#191928);transform:skew(-52deg);left:10%;border-radius:2px}
+.tv:after{left:auto;right:10%;transform:skew(52deg)}
+figure{min-width:0;container-type:inline-size}
+.tv-head,.tv-nav,.tiles{display:flex;align-items:center;justify-content:space-between;gap:1cqw}
+.tv-head img{width:16%;height:auto}
+.tv-head span,.tv-nav span{background:#171e36;border-radius:1cqw;padding:.7cqw 1cqw;white-space:nowrap}
+.tv-head span:nth-child(even),.tv-nav span:nth-child(even){color:#ffcc72}
+.tv-nav span{flex:1;text-align:center;font-size:1.45cqw}
+.tiles{align-items:stretch;flex:1}
+.tiles button{flex:1.05;min-width:0;background:linear-gradient(transparent 32%,#040917ed),var(--photo) center/cover;border-radius:1.6cqw;display:flex;flex-direction:column;justify-content:end;align-items:start;padding:1.1cqw;text-align:left;line-height:1.2;gap:.6cqw}
+.tiles button:first-child{flex:1.65;font-size:1.25em}
+.tiles button:nth-child(n+4){flex:.8}
+.tiles strong{font-size:1.65em}
+.tiles button span{font-size:1.24cqw;color:#cfdcea;min-height:3.2cqw}
+.tiles button:is(:hover,[aria-pressed=true]){outline:.35cqw solid #65f4dc;color:white}
+.tv-version{text-align:center;color:#c8cce4}
+figcaption{text-align:center;min-height:3em;margin-top:30px;color:white;font-size:14px;text-shadow:0 1px 5px black}
+.shortcut{display:flex;flex-direction:column;gap:8px;padding:24px;border:1px solid #353968;border-radius:18px;background:radial-gradient(circle at top right,#45247e66,transparent 70%),#10102b}
+.shortcut:nth-child(2){background:radial-gradient(circle at top right,#03588477,transparent 70%),#10102b}
+.shortcut:hover{border-color:var(--cyan)}
+.shortcut strong{display:flex;justify-content:space-between;font-size:21px}
+.shortcut b{color:var(--cyan)}
+.shortcut span{color:var(--muted)}
+.shortcuts{padding:26px 0 48px}
 .strip{border-top:1px solid var(--line);color:#d1ddea;font-size:clamp(15px,1.45vw,21px);letter-spacing:-.025em}
 .strip .wrap{padding:30px 0}
 section.wrap{padding:80px 0;border-bottom:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-article{padding:26px 0;border-top:2px solid #426176}
+article{padding:26px 0;border-top:2px solid #655aea}
 article p,details p{margin:10px 0 16px}
 article a,details a{text-decoration:underline;text-underline-offset:4px}
 .price{font-size:32px;letter-spacing:-.04em;margin:8px 0 14px;display:block}
-.plan{border-radius:18px;background:#102033;padding:28px;border:1px solid var(--line)}
+.plan{border-radius:18px;background:#10122c;padding:28px;border:1px solid var(--line)}
 .plan button{width:100%}
 details{padding:19px 0}
 summary{font-weight:600;font-size:18px}
-dialog{background:#102033;color:white;border:1px solid #415569;border-radius:18px;padding:28px;width:min(460px,94%);overflow-wrap:anywhere}
+dialog{background:#10122c;color:white;border:1px solid #415569;border-radius:18px;padding:28px;width:min(460px,94%);overflow-wrap:anywhere}
 dialog::backdrop{background:#020914ce}
 dialog p{margin:14px 0}
 footer .wrap{padding:36px 0}
@@ -126,21 +146,25 @@ section.wrap{padding:50px 0}
 }
 @media(max-width:580px){
 .brand{font-size:16px;gap:6px}
-.brand img{width:30px;height:30px}
+.brand img{width:118px}
 nav .btn{padding:8px;font-size:13px;min-height:40px}
 nav .row{gap:10px}
 nav{font-size:13px;padding:15px 0;column-gap:6px}
-h1{font-size:clamp(39px,10vw,54px)}
+h1{font-size:clamp(52px,14vw,68px)}
 .split{padding:44px 0;gap:32px}
 .actions .btn{width:100%}
-figcaption{margin-top:12px}
+figcaption{margin-top:20px}
+.tv{border-width:3px}
+.shortcuts{gap:12px}
+.hero{background-position:65% center;box-shadow:inset 0 0 0 100vmax #03051a55}
+.hero small{display:inline-block;background:#060924dc;padding:3px 10px;border-radius:8px}
 }
 </style>
 </head>
 <body>
 <header>
 <nav class="wrap">
-<a class="brand" href="<?= $canonical ?>"><img src="/assets/img/icon.png" width="42" height="42" alt="">Dreamania Player</a>
+<a class="brand" href="<?= $canonical ?>"><img src="/assets/img/brand_full.png" width="980" height="370" alt="Dreamania Player"></a>
 <div class="row links">
 <a href="#screenshots"><?= $t('Aperçu','Preview') ?></a>
 <a href="#setup"><?= $t('Installation','Setup') ?></a>
@@ -156,22 +180,34 @@ figcaption{margin-top:12px}
 <div class="wrap split">
 <div>
 <div class="eyebrow"><?= $t('Lecteur IPTV pour Android','IPTV player for Android') ?></div>
-<h1><?= $t('Vos playlists,<br><span class="accent">sur grand écran.</span>', 'Your playlists,<br><span class="accent">on the big screen.</span>') ?></h1>
-<p class="lead"><?= $t('Retrouvez vos chaînes, films et séries sur votre TV. Ajoutez vos playlists M3U ou Xtream depuis votre téléphone et naviguez à la télécommande.', 'Bring your channels, movies and series to your TV. Add M3U or Xtream playlists from your phone and browse with your remote.') ?></p>
-<div class="actions"><a class="btn primary" href="/download"><?= $t('Télécharger l’APK','Download APK') ?> <span aria-hidden="true">↓</span></a>
-<a class="btn" href="#setup"><?= $t('Guide d’installation','Setup guide') ?></a></div>
+<h1>Dreamania<br><span>Player</span></h1>
+<p class="lead"><?= $t('Vos chaînes en direct, films et séries sur Android TV et Fire TV. Gérez vos playlists M3U et Xtream depuis votre téléphone.', 'Your live TV, films and series on Android TV and Fire TV. Manage M3U and Xtream playlists from your phone.') ?></p>
+<div class="actions">
+<a class="btn primary" href="/download"><span aria-hidden="true">↓</span><?= $t('Télécharger l’APK','Download APK') ?></a>
+<a class="btn" href="/device.php"><?= $t('Gérer mes playlists','Manage playlists') ?> ↗</a>
+</div>
 <small><?= $esc($appVersion) ?> · Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>" aria-label="<?= $t('Copier le code','Copy code') ?> <?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button></small>
 </div>
-<figure id="screenshots">
-<div class="tv"><img id="preview" width="1920" height="1080" fetchpriority="high" src="/assets/img/screenshots/screen_vod_movies.png" alt="<?= $t('Exemple de catalogue de films dans Dreamania Player','Example movie library in Dreamania Player') ?>"></div>
-<figcaption>
-<?php foreach ($screens as $key=>$label): ?>
-<button data-screen="<?= $key ?>" aria-pressed="<?= $key==='vod_movies'?'true':'false' ?>"><?= $label ?></button>
+<figure id="screenshots" aria-label="<?= $t('Aperçu interactif du menu TV','Interactive TV menu preview') ?>">
+<div class="tv" lang="fr">
+<div class="tv-head"><img src="/assets/img/brand_full.png" alt="Dreamania Player"><span>VIP</span><span>MAC · XX:XX:XX:XX:XX:XX</span><span>Licence à vie</span><span>Playlist · Démo</span></div>
+<div class="tiles">
+<?php foreach ($tiles as $key=>[$label,$subtitle,$detail]): ?>
+<button style="--photo:url('/assets/img/card_photo_<?= $key ?>.jpg')" data-detail="<?= $esc($detail) ?>" aria-pressed="<?= $key==='live'?'true':'false' ?>"><strong><?= $label ?></strong><span><?= $subtitle ?></span></button>
 <?php endforeach; ?>
-</figcaption>
+</div>
+<div class="tv-nav"><span>Recherche</span><span>Matchs</span><span>Playlists</span><span>Actualiser</span><span>Réglages</span></div>
+<div class="tv-version">Dreamania Player <?= $esc($appVersion) ?></div>
+</div>
+<figcaption aria-live="polite"><?= $tiles['live'][2] ?></figcaption>
 </figure>
 </div>
 </section>
+<div class="wrap grid shortcuts">
+<a class="shortcut" href="/device.php"><strong><?= $t('Mes playlists','My playlists') ?><b>↗</b></strong><span><?= $t('Ajouter ou modifier une liste M3U ou Xtream','Add or edit an M3U or Xtream playlist') ?></span></a>
+<a class="shortcut" href="#pricing"><strong><?= $t('Activer mon appareil','Activate my device') ?><b>↓</b></strong><span><?= $t('Choisir une licence annuelle ou à vie','Choose a yearly or lifetime license') ?></span></a>
+<a class="shortcut" href="#setup"><strong><?= $t('Guide d’installation','Installation guide') ?><b>↓</b></strong><span><?= $t('Installer le lecteur avec Downloader','Install the player with Downloader') ?></span></a>
+</div>
 <div class="strip" id="broadcast-hub"><div class="wrap"><strong>Android TV</strong><strong>Google TV</strong><strong>Fire TV Stick</strong><strong>NVIDIA SHIELD</strong></div></div>
 <section class="wrap" id="setup">
 <div class="eyebrow">Installation</div>
@@ -224,12 +260,20 @@ figcaption{margin-top:12px}
 <?php if ($phone): ?><a id="support" href="https://wa.me/<?= $phone ?>">WhatsApp ↗</a><?php endif; ?>
 </dialog>
 <script>
-const preview = document.getElementById('preview');
-const choices = document.querySelectorAll('[data-screen]');
-choices.forEach(button => button.onclick = () => {
-    choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    preview.src = '/assets/img/screenshots/screen_' + button.dataset.screen + '.png';
-    preview.alt = 'Dreamania Player · ' + button.textContent;
+const choices = [...document.querySelectorAll('[data-detail]')];
+choices.forEach((button, index) => {
+    button.onclick = () => {
+        choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+        document.querySelector('figcaption').textContent = button.dataset.detail;
+    };
+    button.onkeydown = event => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const offset = event.key === 'ArrowRight' ? 1 : -1;
+        const next = choices[(index + offset + choices.length) % choices.length];
+        next.focus();
+        next.click();
+    };
 });
 document.querySelectorAll('[data-plan]').forEach(button => button.onclick = () => {
     document.getElementById('plan').textContent = button.dataset.plan;
