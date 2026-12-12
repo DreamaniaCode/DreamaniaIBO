@@ -67,7 +67,7 @@ if ($uri === '/admin' || $uri === '/reseller' || $uri === '/portal' || $uri === 
     exit;
 }
 
-if ($uri === '/landing') {
+if (in_array($uri, ['/landing', '/privacy', '/privacy/'], true)) {
     require __DIR__ . '/landing.php';
     exit;
 }

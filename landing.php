@@ -32,6 +32,42 @@ $lang = $en ? 'en' : 'fr';
 $t = static fn(string $fr, string $english): string => $en ? $english : $fr;
 $esc = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $phone = preg_replace('/\D/', '', $paymentConfig['whatsapp_number'] ?? '');
+if (rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '', '/') === '/privacy') {
+?>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Dreamania Player</title>
+<style>
+body{background:linear-gradient(145deg,#102957,#070e21 38%);color:#deebff;font:17px/1.65 system-ui;margin:auto;padding:3rem 6%;max-width:760px}
+a{color:#65eaff}h1,h2{color:white;line-height:1.16}h1{font-size:clamp(2rem,6vw,3.6rem)}h2{margin-top:2rem;font-size:1.35rem}
+section{border-top:1px solid #425575;margin-top:3rem}nav{display:flex;gap:1rem;flex-wrap:wrap}
+</style>
+<nav><a href="/">Dreamania Player</a><a href="#fr" lang="fr">Français</a></nav>
+<main><h1>Privacy policy</h1>12 December 2026 · Dreamania Player · 18+
+<p>This policy covers the player and its activation and playlist portal. After the free trial, continued use requires paid activation.</p>
+<h2>Activation and playlists</h2>
+<p>Our server receives a device identifier displayed as a MAC address, device type and model, app version and connection information including your IP address. We use device keys, connection dates and licence records to recognise your device, manage access and troubleshoot problems. We store playlist names and sources you add, including URLs that may contain credentials, to deliver them to your device.</p>
+<h2>Viewing and service providers</h2>
+<p>Playback positions, watched episodes and preferences are stored on your device. Clearing app data removes local history. When you play a stream or load artwork, the source provider receives your IP address and the request, which can identify the content. Its privacy practices apply.</p>
+<p>Service administrators and your reseller, where applicable, manage activation and playlist records. Our hosting provider processes data for the service. If you submit a payment receipt or contact support, we use the information you send to verify payment or respond. External payment and messaging providers process your interactions under their own policies.</p>
+<h2>Retention and requests</h2>
+<p>Device and playlist records are kept for service administration and support. Expiry blocks access but does not automatically erase records. Payment records may be retained for accounting or legal obligations. You can remove playlists in the <a href="/device">device portal</a>. To request access, correction or deletion, use the contact below. We may need to verify device ownership. Never send passwords or playlist credentials.</p>
+<section id="fr" lang="fr"><h1>Politique de confidentialité</h1>12 décembre 2026 · Dreamania Player · 18 ans et plus
+<p>Cette politique couvre le lecteur et son portail de gestion. Après l’essai gratuit, une activation payante est nécessaire.</p>
+<h2>Activation et listes de lecture</h2>
+<p>Le serveur reçoit un identifiant affiché comme adresse MAC, le type et le modèle de l’appareil, la version de l’application et des informations de connexion dont l’adresse IP. La clé de l’appareil, les dates de connexion et la licence permettent de gérer les accès et de résoudre les incidents. Nous conservons les noms et sources des listes ajoutées pour les transmettre à votre appareil. Leurs URL peuvent contenir des identifiants.</p>
+<h2>Lecture et prestataires</h2>
+<p>Les positions de lecture, épisodes vus et préférences restent sur l’appareil. Effacer les données de l’application supprime l’historique local. Les fournisseurs de flux et d’images reçoivent votre adresse IP et la requête, qui peut identifier le contenu consulté. Leurs politiques s’appliquent.</p>
+<p>Les administrateurs et, le cas échéant, votre revendeur gèrent les activations et listes. Notre hébergeur traite les données du service. Les justificatifs et messages envoyés servent à vérifier un paiement ou à répondre à vos demandes. Les services de paiement et de messagerie appliquent leurs propres politiques.</p>
+<h2>Conservation et demandes</h2>
+<p>Les données des appareils et listes sont conservées pour la gestion et l’assistance. L’expiration bloque l’accès sans effacer automatiquement les données. Certaines pièces de paiement peuvent être conservées pour des obligations comptables ou légales. Supprimez vos listes dans le <a href="/device">portail</a>. Pour demander accès, rectification ou suppression, contactez-nous ci-dessous. Une vérification de l’appareil peut être demandée. Ne communiquez aucun mot de passe ni identifiant de connexion.</p></section>
+<h2>Contact</h2>
+<a href="mailto:contact@lumineasy.com">contact@lumineasy.com</a>
+<?php if ($phone): ?> · <a href="https://wa.me/<?= $phone ?>">WhatsApp</a><?php endif; ?>
+</main></html>
+<?php
+exit;
+}
 $canonical = $officialDomain . '/' . ($en ? '?lang=en' : '');
 $title = $t('Dreamania Player – Lecteur IPTV pour Android TV et Fire TV', 'Dreamania Player – IPTV player for Android TV and Fire TV');
 $description = $t('Téléchargez Dreamania Player pour Android TV, Google TV et Fire TV. Gérez vos playlists M3U et Xtream, consultez le guide TV et activez votre licence.', 'Download Dreamania Player for Android TV, Google TV and Fire TV. Manage M3U and Xtream playlists, browse the TV guide and activate your license.');
@@ -247,6 +283,7 @@ figcaption{margin-top:20px}
 </section>
 </main>
 <footer><div class="wrap"><span>© <?= date('Y') ?> Dreamania Player</span>
+<a href="/privacy<?= $en ? '' : '#fr' ?>"><?= $t('Confidentialité','Privacy') ?></a>
 <a href="/device.php"><?= $t('Mon appareil','My device') ?></a>
 <a href="/index.php?panel=1"><?= $t('Administration et revendeurs','Admin and resellers') ?></a>
 <?php if ($phone): ?><a href="https://wa.me/<?= $phone ?>">Support WhatsApp</a><?php endif; ?>
