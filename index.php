@@ -214,6 +214,15 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
 
             // 4. Edit Device
+            elseif ($formType === 'bulk_devices') {
+                $ids = $_POST['device_ids'] ?? [];
+                if (!is_array($ids) || !in_array($role, ['admin', 'reseller'], true)) {
+                    throw new Exception('Sélection invalide.');
+                }
+                $changed = DB::bulkDevices($ids, (string)($_POST['operation'] ?? ''), (string)($_POST['expiry'] ?? ''), $resellerId);
+                $msg = "$changed compte(s) modifié(s) sur " . count($ids) . " sélectionné(s).";
+                $msgType = 'success';
+            }
             elseif ($formType === 'edit_device') {
                 $dId = (int)($_POST['device_id'] ?? 0);
                 $deviceKey = trim($_POST['device_key'] ?? '');
@@ -742,7 +751,7 @@ if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
 }
 
 $devices = [];
-$playlists = $isLogged ? DB::getAllPlaylists($resellerId) : [];
+$playlistCount = $isLogged ? DB::countPlaylists($resellerId) : 0;
 $pagedDevices = [
     'items'            => [],
     'total'            => 0,
@@ -2157,7 +2166,7 @@ input:focus, select:focus, textarea:focus {
                 <div class="stat-icon">📑</div>
                 <div>
                     <div class="stat-label">Playlists Liées</div>
-                    <div class="stat-value"><?= count($playlists) ?></div>
+                    <div class="stat-value"><?= $playlistCount ?></div>
                 </div>
             </div>
             <?php if ($role === 'admin'): ?>
@@ -2188,7 +2197,7 @@ input:focus, select:focus, textarea:focus {
 
         <!-- Navigation Tabs -->
         <nav class="tabs-nav">
-            <a href="?tab=playlists" class="tab-link <?= $activeTab === 'playlists' ? 'active' : '' ?>">📋 Registered Devices &amp; Playlists</a>
+            <a href="?tab=playlists" class="tab-link <?= $activeTab === 'playlists' ? 'active' : '' ?>">📋 Comptes clients</a>
             <a href="?tab=add_ibo" class="tab-link <?= $activeTab === 'add_ibo' ? 'active' : '' ?>">⚡ Add Xtream User</a>
             <a href="?tab=add_m3u" class="tab-link <?= $activeTab === 'add_m3u' ? 'active' : '' ?>">📄 Add M3U Playlist</a>
             <?php if ($role === 'reseller'): ?>
@@ -2249,7 +2258,7 @@ input:focus, select:focus, textarea:focus {
                 <div class="crm-header">
                     <div class="crm-title-wrap">
                         <h2>
-                            <span>⚡ Gestion Clientèle, Licences &amp; Playlists</span>
+                            <span>Comptes clients et playlists</span>
                             <span style="font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(139,92,246,0.2); border:1px solid rgba(139,92,246,0.45); color:#d8b4fe;">
                                 <?= $totalMatching ?> affiché<?= $totalMatching > 1 ? 's' : '' ?>
                             </span>
@@ -2304,7 +2313,7 @@ input:focus, select:focus, textarea:focus {
                     <input type="hidden" name="page" value="1">
 
                     <div style="position:relative;">
-                        <input type="text" name="q" value="<?= htmlspecialchars($filterSearch) ?>" placeholder="🔍 Rechercher MAC, Clé, Playlist, Nom client, Revendeur...">
+                        <input type="text" name="q" value="<?= htmlspecialchars($filterSearch) ?>" placeholder="🔍 MAC, IP, clé, playlist, client ou revendeur">
                     </div>
 
                     <select name="platform" onchange="this.form.submit()">
@@ -2349,11 +2358,46 @@ input:focus, select:focus, textarea:focus {
                     </div>
                 </form>
 
-                <!-- Elevated CRM Table -->
+                <style>
+                .account-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+                .account-tools select,.account-tools input {width:auto;min-height:36px;padding:6px 10px}
+                .account-tools input[type=number] {width:80px}
+                .account-tools [hidden] {display:none}
+                .crm-table input[type=checkbox] {width:18px;height:18px;min-height:0;accent-color:var(--accent);cursor:pointer}
+                .crm-table tr:has(.device-check:checked) td {background:rgba(59,130,246,.13)}
+                #accountActions {padding:12px;border:1px solid var(--border);border-radius:10px;background:rgba(100,130,190,.09)}
+                </style>
+                <form class="account-tools" method="get" aria-label="Pagination des comptes">
+                    <?php parse_str(substr($buildFilterUrl(['page' => null]), 1), $pageParams); ?>
+                    <?php foreach ($pageParams as $key => $value): ?>
+                        <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
+                    <?php endforeach; ?>
+                    <strong><?= $showFrom ?>–<?= $showTo ?> sur <?= $totalMatching ?> comptes</strong>
+                    <?php if ($curPage > 1): ?><a class="btn btn-secondary btn-sm" href="<?= htmlspecialchars($buildFilterUrl(['page'=>$curPage-1])) ?>">Précédente</a><?php endif; ?>
+                    <label>Page <input type="number" name="page" min="1" max="<?= $totalPages ?>" value="<?= $curPage ?>" required> sur <?= $totalPages ?></label>
+                    <button class="btn btn-secondary btn-sm">Aller</button>
+                    <?php if ($curPage < $totalPages): ?><a class="btn btn-secondary btn-sm" href="<?= htmlspecialchars($buildFilterUrl(['page'=>$curPage+1])) ?>">Suivante</a><?php endif; ?>
+                </form>
+                <form method="post" class="account-tools" id="accountActions">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                    <input type="hidden" name="form_type" value="bulk_devices">
+                    <output id="selectedCount">0 sélectionné</output>
+                    <select name="operation" required aria-label="Action sur les comptes">
+                        <option value="">Action groupée</option>
+                        <option value="block">Bloquer</option>
+                        <option value="unblock">Débloquer</option>
+                        <?php if ($role === 'admin'): ?><option value="expiry">Modifier la date d’expiration</option><?php endif; ?>
+                        <option value="delete">Mettre à la corbeille</option>
+                        <option value="restore">Restaurer depuis la corbeille</option>
+                    </select>
+                    <input type="date" name="expiry" aria-label="Nouvelle échéance" hidden>
+                    <button class="btn btn-sm" disabled>Appliquer</button>
+                </form>
                 <div class="crm-table-scroll">
                     <table class="crm-table">
                         <thead>
                             <tr>
+                                <th><input id="selectPage" type="checkbox" aria-label="Sélectionner les comptes de cette page"></th>
                                 <th>Appareil &amp; Identifiants</th>
                                 <th>Origine / Revendeur</th>
                                 <th>Statut &amp; Échéance</th>
@@ -2365,7 +2409,7 @@ input:focus, select:focus, textarea:focus {
                         <tbody>
                             <?php if (empty($devices)): ?>
                                 <tr>
-                                    <td colspan="6" style="text-align:center; padding: 48px 20px; color: var(--muted);">
+                                    <td colspan="7" style="text-align:center; padding: 48px 20px; color: var(--muted);">
                                         <div style="font-size: 36px; margin-bottom: 10px;">🔎</div>
                                         <div style="font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px;">Aucun appareil trouvé dans cette catégorie</div>
                                         <div style="font-size: 13px;">Essayez un autre filtre ou enregistrez un nouvel utilisateur.</div>
@@ -2427,6 +2471,7 @@ input:focus, select:focus, textarea:focus {
                                         $lastSeenText = ($lastSeenTs > 0) ? date('d/m/Y H:i', $lastSeenTs) : 'Jamais';
                                     ?>
                                     <tr class="crm-row-<?= $rowState ?>">
+                                        <td><input class="device-check" type="checkbox" form="accountActions" name="device_ids[]" value="<?= $dId ?>" aria-label="Sélectionner <?= htmlspecialchars($mac) ?>"></td>
                                         <td>
                                             <div class="device-cell">
                                                 <div class="device-avatar <?= $isMobileDev ? 'mobile' : 'tv' ?>" title="<?= $isMobileDev ? 'Mobile Android' : 'Smart TV / Android TV' ?>">
@@ -2448,7 +2493,8 @@ input:focus, select:focus, textarea:focus {
                                                         </div>
                                                     <?php endif; ?>
                                                     <div style="font-size:10.5px; color:var(--muted); margin-top:4px;">
-                                                        🕒 Vu : <?= $lastSeenText ?>
+                                                        Vu le <?= $lastSeenText ?><br>
+                                                        Dernière IP · <?= htmlspecialchars($d['last_ip'] ?? 'Inconnue') ?>
                                                     </div>
                                                 </div>
                                             </div>
@@ -2509,9 +2555,9 @@ input:focus, select:focus, textarea:focus {
                                                             </div>
                                                         </div>
                                                         <div class="chip-actions">
-                                                            <button type="button" class="icon-btn-sm" title="Éditer ou changer cette playlist"
+                                                            <button type="button" class="btn btn-secondary btn-sm" title="Éditer ou changer cette playlist"
                                                                     onclick='openEditPlaylistModal(<?= json_encode($pl, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>)'>
-                                                                ✏️
+                                                                Modifier
                                                             </button>
                                                             <form method="post" onsubmit="return confirm('Supprimer la playlist <?= htmlspecialchars($pl['name'], ENT_QUOTES) ?> ?');" style="display:inline;">
                                                                 <input type="hidden" name="form_type" value="delete_playlist">
@@ -2604,6 +2650,34 @@ input:focus, select:focus, textarea:focus {
                     </table>
                 </div>
 
+                <script>
+                (() => {
+                    const form = document.getElementById('accountActions');
+                    const boxes = [...document.querySelectorAll('.device-check')];
+                    const page = document.getElementById('selectPage');
+                    const operation = form.elements.operation;
+                    const expiry = form.elements.expiry;
+                    function refresh() {
+                        const count = boxes.filter(box => box.checked).length;
+                        page.checked = count > 0 && count === boxes.length;
+                        page.indeterminate = count > 0 && count < boxes.length;
+                        document.getElementById('selectedCount').textContent = count + ' sélectionné(s)';
+                        form.querySelector('button').disabled = !count;
+                        expiry.required = operation.value === 'expiry';
+                        expiry.hidden = !expiry.required;
+                    }
+                    page.onchange = () => {
+                        boxes.forEach(box => box.checked = page.checked);
+                        refresh();
+                    };
+                    boxes.forEach(box => box.onchange = refresh);
+                    operation.onchange = refresh;
+                    form.onsubmit = () => confirm(operation.selectedOptions[0].text +
+                        (expiry.required ? ' · ' + expiry.value : '') + ' pour ' +
+                        boxes.filter(box => box.checked).length + ' compte(s) ?');
+                    refresh();
+                })();
+                </script>
                 <!-- Pagination Footer -->
                 <div class="crm-pagination">
                     <div class="pagination-info">
@@ -2734,7 +2808,7 @@ input:focus, select:focus, textarea:focus {
                             </div>
                             <div class="form-group">
                                 <label for="ep_server_url">URL du Serveur / DNS Xtream</label>
-                                <input type="url" id="ep_server_url" name="playlist_server_url" placeholder="http://serveur.com:8080">
+                                <input type="url" id="ep_server_url" oninput="document.getElementById('ep_dns_id').value='0'" name="playlist_server_url" placeholder="http://serveur.com:8080">
                             </div>
                             <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap:12px;">
                                 <div class="form-group">

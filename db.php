@@ -176,6 +176,8 @@ class DB {
             last_active TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )");
 
+        $pdo->exec("CREATE INDEX IF NOT EXISTS used_lines_mac_id ON used_lines(mac_address, id)");
+
         // Orders & Payments table (Client activations & Reseller credits)
         $pdo->exec("CREATE TABLE IF NOT EXISTS orders (
             id {$autoId},
@@ -717,6 +719,7 @@ class DB {
             $where[] = "(
                 LOWER(d.mac_address) LIKE LOWER(?)
                 OR LOWER(REPLACE(d.mac_address, ':', '')) LIKE LOWER(?)
+                OR EXISTS (SELECT 1 FROM used_lines u WHERE u.mac_address = d.mac_address AND u.ip_address LIKE ?)
                 OR LOWER(d.device_key) LIKE LOWER(?)
                 OR LOWER(COALESCE(d.notes, '')) LIKE LOWER(?)
                 OR LOWER(COALESCE(r.name, '')) LIKE LOWER(?)
@@ -727,7 +730,7 @@ class DB {
                       AND (LOWER(p.name) LIKE LOWER(?) OR LOWER(COALESCE(p.username, '')) LIKE LOWER(?) OR LOWER(COALESCE(p.url, '')) LIKE LOWER(?))
                 )
             )";
-            array_push($params, $like, $cleanLike, $like, $like, $like, $like, $like, $like, $like);
+            array_push($params, $like, $cleanLike, $like, $like, $like, $like, $like, $like, $like, $like);
         }
 
         $whereSql = !empty($where) ? ("WHERE " . implode(" AND ", $where)) : "";
@@ -763,6 +766,18 @@ class DB {
         $stData = $pdo->prepare($dataQuery);
         $stData->execute($params);
         $items = $stData->fetchAll();
+
+        // Fetch the latest recorded address only for the visible accounts.
+        if ($items) {
+            $slots = implode(',', array_fill(0, count($items), '?'));
+            $ips = $pdo->prepare("SELECT mac_address, ip_address FROM used_lines WHERE id IN
+                (SELECT MAX(id) FROM used_lines WHERE mac_address IN ($slots) GROUP BY mac_address)");
+            $ips->execute(array_column($items, 'mac_address'));
+            $addresses = $ips->fetchAll(PDO::FETCH_KEY_PAIR);
+            foreach ($items as $i => $item) {
+                $items[$i]['last_ip'] = $addresses[$item['mac_address']] ?? null;
+            }
+        }
 
         // 4. Load playlists only for the devices in this page
         $playlistsByMac = [];
@@ -897,6 +912,54 @@ class DB {
         // Soft-delete so deleted accounts can be audited/restored AND cannot auto-claim a new free trial
         $stmt = $pdo->prepare("UPDATE devices SET status = 'deleted', deleted_at = CURRENT_TIMESTAMP WHERE id = ?");
         return $stmt->execute([$id]);
+    }
+
+    public static function bulkDevices(array $ids, string $action, string $date, ?int $resellerId): int {
+        if (!$ids || count($ids) > 100 || ($resellerId !== null && $resellerId <= 0)) {
+            throw new Exception('Sélection invalide. Choisissez de 1 à 100 comptes.');
+        }
+        foreach ($ids as $id) {
+            if (!is_string($id) || !ctype_digit($id) || (int)$id < 1) {
+                throw new Exception('Identifiant invalide.');
+            }
+        }
+        $params = [];
+        $condition = "status <> 'deleted'";
+        switch ($action) {
+            case 'block':
+                $set = "status = 'blocked'";
+                $condition = "status IN ('active','expired')";
+                break;
+            case 'restore':
+            case 'unblock':
+                $condition = $action === 'restore' ? "status = 'deleted'" : "status = 'blocked'";
+                $set = "status = CASE WHEN expire_date < ? THEN 'expired' ELSE 'active' END, deleted_at = NULL";
+                $params[] = date('Y-m-d');
+                break;
+            case 'delete':
+                $set = "status = 'deleted', deleted_at = CURRENT_TIMESTAMP";
+                break;
+            case 'expiry':
+                $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+                if ($resellerId !== null || !$parsed || $parsed->format('Y-m-d') !== $date) {
+                    throw new Exception('Date invalide ou accès refusé.');
+                }
+                $set = "expire_date = ?, status = CASE WHEN status = 'blocked' THEN 'blocked' ELSE ? END";
+                $params = [$date, $date < date('Y-m-d') ? 'expired' : 'active'];
+                break;
+            default:
+                throw new Exception('Choisissez une action.');
+        }
+        $slots = implode(',', array_fill(0, count($ids), '?'));
+        $sql = "UPDATE devices SET $set WHERE $condition AND id IN ($slots)";
+        $params = array_merge($params, array_values($ids));
+        if ($resellerId !== null) {
+            $sql .= ' AND reseller_id = ?';
+            $params[] = $resellerId;
+        }
+        $stmt = self::getConnection()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->rowCount();
     }
 
     public static function restoreDevice(int $id): bool {
@@ -1083,6 +1146,16 @@ class DB {
         return [];
     }
 
+    public static function countPlaylists(?int $resellerId): int {
+        $sql = "SELECT COUNT(*) FROM playlists p";
+        if ($resellerId !== null) {
+            $sql .= " JOIN devices d ON d.mac_address = p.mac_address WHERE d.reseller_id = ?";
+        }
+        $stmt = self::getConnection()->prepare($sql);
+        $stmt->execute($resellerId === null ? [] : [$resellerId]);
+        return (int)$stmt->fetchColumn();
+    }
+
     public static function getAllPlaylists(?int $resellerId = null): array {
         $pdo = self::getConnection();
         if ($resellerId !== null && $resellerId > 0) {
@@ -1169,8 +1242,8 @@ class DB {
         $pdo = self::getConnection();
 
         $serverUrl = rtrim(trim($serverUrl), '/');
-        $stmtDns = $pdo->prepare("SELECT id FROM dns WHERE url LIKE ? LIMIT 1");
-        $stmtDns->execute([$serverUrl . '%']);
+        $stmtDns = $pdo->prepare("SELECT id FROM dns WHERE url = ? LIMIT 1");
+        $stmtDns->execute([$serverUrl]);
         $dnsId = $stmtDns->fetchColumn();
         if (!$dnsId) {
             $host = parse_url($serverUrl, PHP_URL_HOST) ?: 'Custom Xtream Server';
@@ -1288,8 +1361,8 @@ class DB {
             }
 
             if ($dnsId <= 0) {
-                $stFind = $pdo->prepare("SELECT id FROM dns WHERE url LIKE ? LIMIT 1");
-                $stFind->execute([$serverUrl . '%']);
+                $stFind = $pdo->prepare("SELECT id FROM dns WHERE url = ? LIMIT 1");
+                $stFind->execute([$serverUrl]);
                 $dnsId = (int)($stFind->fetchColumn() ?: 0);
                 if ($dnsId <= 0) {
                     $host = parse_url($serverUrl, PHP_URL_HOST) ?: 'Custom Xtream Server';
