@@ -13,6 +13,11 @@ if (str_starts_with(rawurldecode($uri), '/data/playlists/')) {
     exit;
 }
 
+if ($uri === '/landing.html') {
+    header('Location: /' . (isset($_GET['lang']) && $_GET['lang'] === 'en' ? '?lang=en' : ''), true, 301);
+    exit;
+}
+
 // Serve existing static files directly
 if ($uri !== '/' && file_exists(__DIR__ . $uri) && !is_dir(__DIR__ . $uri)) {
     return false;
