@@ -42,7 +42,7 @@ body{background:linear-gradient(145deg,#102957,#070e21 38%);color:#deebff;font:1
 a{color:#65eaff}h1,h2{color:white;line-height:1.16}h1{font-size:clamp(2rem,6vw,3.6rem)}h2{margin-top:2rem;font-size:1.35rem}
 section{border-top:1px solid #425575;margin-top:3rem}nav{display:flex;gap:1rem;flex-wrap:wrap}
 </style>
-<nav><a href="/">Dreamania Player</a><a href="#fr" lang="fr">Français</a></nav>
+<nav><a href="/">Dreamania Player</a><a href="#fr" lang="fr">Français</a><a href="/privacy-ko.html" lang="ko">한국어</a></nav>
 <main><h1>Privacy policy</h1>12 December 2026 · Dreamania Player · 18+
 <p>This policy covers the player and its activation and playlist portal. After the free trial, continued use requires paid activation.</p>
 <h2>Activation and playlists</h2>
