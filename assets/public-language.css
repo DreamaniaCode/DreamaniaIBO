@@ -1,0 +1,33 @@
+.language-links {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 12px;
+    border: 1px solid #899aca55;
+    background: #080e21;
+}
+.language-links a {
+    color: #d5ddef;
+    padding: 8px;
+    font: 600 14px/1.4 system-ui, sans-serif;
+    text-decoration: none;
+    border-radius: 8px;
+}
+.language-links a[aria-current], .language-links a:hover { background: #493aa0; color: white }
+html[dir=rtl] body { font-family: Tahoma, Arial, sans-serif }
+html[dir=rtl] :is(h2,h3,p,label,button,.btn,summary,.eyebrow,.card-title,.plan-title,.brand span) {
+    letter-spacing: normal;
+    line-height: 1.55;
+}
+html[dir=rtl] :is(th,td,.form-group,.choices button) { text-align: start }
+html[dir=rtl] :is(.price,.tv-version,.copy,.tv-head span:nth-child(3),input[type=url],input[type=tel],input[type=password],#mac_address,#device_key,#transaction_ref,#xtream_user) {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+html[dir=rtl] :is(.price,.tv-version,input[dir=ltr]) { text-align: right }
+html[dir=rtl] .header-nav { flex-wrap: wrap }
+@media(max-width:620px) {
+    nav.wrap > .row:not(.links) { width: 100%; justify-content: space-between }
+    .header-nav { flex-wrap: wrap; justify-content: center }
+    html[dir=rtl] .card { min-width: 0; overflow-wrap: anywhere }
+}

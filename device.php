@@ -8,9 +8,12 @@
 declare(strict_types=1);
 
 session_start();
-if (isset($_GET['lang'])) $_SESSION['device_lang'] = $_GET['lang'] === 'fr' ? 'fr' : 'en';
-$en = ($_SESSION['device_lang'] ?? 'en') === 'en';
-$t = static fn(string $fr, string $english): string => $en ? $english : $fr;
+require_once __DIR__ . '/public-language.php';
+$lang = publicLanguage($_GET['lang'] ?? $_SESSION['device_lang'] ?? 'en');
+$_SESSION['device_lang'] = $lang;
+$en = $lang === 'en';
+$dir = $lang === 'ar' ? 'rtl' : 'ltr';
+$t = publicTranslator($lang);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/client-order.php';
 
@@ -52,7 +55,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $postCsrf = $_POST['csrf'] ?? '';
     if (!hash_equals($csrf, $postCsrf)) {
-        $msg = $t("Session expirée ou requête invalide (CSRF). Veuillez réessayer.", "Your session expired. Please try again.");
+        $msg = $t("Session expirée ou requête invalide (CSRF). Veuillez réessayer.", "Your session expired. Please try again.", 'انتهت الجلسة. حاول مرة أخرى.');
         $msgType = "error";
     } else {
         $action = $_POST['action'] ?? '';
@@ -63,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $deviceKey = trim($_POST['device_key'] ?? '');
 
             if (empty($rawMac) || empty($deviceKey)) {
-                $msg = $t("Veuillez saisir votre Adresse MAC et votre Clé d'appareil (Device Key).", "Enter your MAC address and device key.");
+                $msg = $t("Veuillez saisir votre Adresse MAC et votre Clé d'appareil (Device Key).", "Enter your MAC address and device key.", 'أدخل عنوان MAC ومفتاح الجهاز.');
                 $msgType = "error";
             } else {
                 $normMac = DB::normalizeMac($rawMac);
@@ -78,9 +81,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $existing = DB::getDeviceByMac($normMac);
                     if ($existing) {
-                        $msg = $t("Clé d'appareil incorrecte pour cette adresse MAC. Vérifiez l'écran de votre téléviseur.", "Incorrect key for this MAC address. Check the code on your TV.");
+                        $msg = $t("Clé d'appareil incorrecte pour cette adresse MAC. Vérifiez l'écran de votre téléviseur.", "Incorrect key for this MAC address. Check the code on your TV.", 'المفتاح غير صحيح لهذا العنوان. تحقّق من الرمز على التلفزيون.');
                     } else {
-                        $msg = $t("Appareil introuvable. Veuillez d'abord ouvrir l'application Dreamania Player sur votre TV.", "Device not found. Open Dreamania Player on your TV first.");
+                        $msg = $t("Appareil introuvable. Veuillez d'abord ouvrir l'application Dreamania Player sur votre TV.", "Device not found. Open Dreamania Player on your TV first.", 'الجهاز غير موجود. افتح Dreamania Player على التلفزيون أولًا.');
                     }
                     $msgType = "error";
                 }
@@ -104,10 +107,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $allowedExts = ['m3u', 'm3u8', 'txt'];
 
                     if (!in_array($fileExt, $allowedExts)) {
-                        $msg = $t("Format de fichier non supporté. Veuillez sélectionner un fichier .m3u, .m3u8 ou .txt.", "Choose an M3U, M3U8 or TXT file.");
+                        $msg = $t("Format de fichier non supporté. Veuillez sélectionner un fichier .m3u, .m3u8 ou .txt.", "Choose an M3U, M3U8 or TXT file.", 'اختر ملف M3U أو M3U8 أو TXT.');
                         $msgType = "error";
                     } elseif (filesize($fileTmp) > 50 * 1024 * 1024) {
-                        $msg = $t("Le fichier sélectionné est trop volumineux (maximum 50 Mo).", "The maximum file size is 50 MB.");
+                        $msg = $t("Le fichier sélectionné est trop volumineux (maximum 50 Mo).", "The maximum file size is 50 MB.", 'الحد الأقصى لحجم الملف 50 ميغابايت.');
                         $msgType = "error";
                     } else {
                         $uploadDir = __DIR__ . '/data/playlists/';
@@ -124,10 +127,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $pUrl = $proto . $host . '/data/playlists/' . $savedName;
 
                             DB::addM3uPlaylist($currentMac, $pName, $pUrl, $isProtected);
-                            $msg = $t("Fichier M3U téléversé avec succès ! Vos chaînes sont disponibles immédiatement sur votre TV.", "Playlist uploaded. Your channels are now available on your TV.");
+                            $msg = $t("Fichier M3U téléversé avec succès ! Vos chaînes sont disponibles immédiatement sur votre TV.", "Playlist uploaded. Your channels are now available on your TV.", 'تم رفع القائمة. قنواتك متاحة الآن على التلفزيون.');
                             $msgType = "success";
                         } else {
-                            $msg = $t("Erreur lors de l'enregistrement du fichier M3U sur le serveur.", "Could not save the M3U file.");
+                            $msg = $t("Erreur lors de l'enregistrement du fichier M3U sur le serveur.", "Could not save the M3U file.", 'تعذّر حفظ ملف M3U.');
                             $msgType = "error";
                         }
                     }
@@ -137,11 +140,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     if (empty($pUrl) || strlen($pUrl) < 8) {
-                        $msg = $t("Veuillez fournir une URL M3U/M3U8 valide ou sélectionner un fichier .m3u depuis votre appareil.", "Enter a valid playlist URL or select an M3U file.");
+                        $msg = $t("Veuillez fournir une URL M3U/M3U8 valide ou sélectionner un fichier .m3u depuis votre appareil.", "Enter a valid playlist URL or select an M3U file.", 'أدخل رابطًا صالحًا أو اختر ملف M3U.');
                         $msgType = "error";
                     } else {
                         DB::addM3uPlaylist($currentMac, $pName, $pUrl, $isProtected);
-                        $msg = $t("Playlist M3U enregistrée avec succès ! Vos chaînes sont synchronisées sur votre appareil.", "Playlist saved and synced to your device.");
+                        $msg = $t("Playlist M3U enregistrée avec succès ! Vos chaînes sont synchronisées sur votre appareil.", "Playlist saved and synced to your device.", 'تم حفظ القائمة ومزامنتها مع جهازك.');
                         $msgType = "success";
                     }
                 }
@@ -160,11 +163,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $isProtected = !empty($_POST['is_protected']);
 
                 if (empty($serverUrl) || empty($username) || empty($password)) {
-                    $msg = $t("Veuillez remplir l'URL du serveur, le nom d'utilisateur et le mot de passe.", "Enter the server URL, username and password.");
+                    $msg = $t("Veuillez remplir l'URL du serveur, le nom d'utilisateur et le mot de passe.", "Enter the server URL, username and password.", 'أدخل رابط الخادم واسم المستخدم وكلمة المرور.');
                     $msgType = "error";
                 } else {
                     DB::addXtreamPlaylist($currentMac, $pName, $serverUrl, $username, $password, $isProtected);
-                    $msg = $t("Connexion Xtream Codes enregistrée avec succès ! Vos chaînes sont disponibles sur votre appareil.", "Xtream Codes connected. Your channels are available on your device.");
+                    $msg = $t("Connexion Xtream Codes enregistrée avec succès ! Vos chaînes sont disponibles sur votre appareil.", "Xtream Codes connected. Your channels are available on your device.", 'تم ربط Xtream Codes. قنواتك متاحة على جهازك.');
                     $msgType = "success";
                 }
             }
@@ -174,7 +177,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $playlistId = (int)($_POST['playlist_id'] ?? 0);
                 if ($playlistId > 0) {
                     DB::deletePlaylist($playlistId, $currentMac);
-                    $msg = $t("Playlist supprimée avec succès.", "Playlist deleted.");
+                    $msg = $t("Playlist supprimée avec succès.", "Playlist deleted.", 'تم حذف القائمة.');
                     $msgType = "success";
                 }
             }
@@ -184,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $playlistId = (int)($_POST['playlist_id'] ?? 0);
                 if ($playlistId > 0) {
                     DB::togglePlaylistProtection($playlistId, $currentMac);
-                    $msg = $t("Verrouillage parental mis à jour pour cette playlist.", "Parental control updated.");
+                    $msg = $t("Verrouillage parental mis à jour pour cette playlist.", "Parental control updated.", 'تم تحديث الرقابة الأبوية.');
                     $msgType = "success";
                 }
             }
@@ -195,14 +198,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     if (empty($_SESSION['order_token']) || !is_string($_POST['order_token'] ?? null)
                         || !hash_equals($_SESSION['order_token'], $_POST['order_token'])) {
-                        throw new InvalidArgumentException($t('Ce formulaire a expiré ou a déjà été envoyé. Consultez votre historique.', 'This form expired or has already been submitted. Check your order history.'));
+                        throw new InvalidArgumentException($t('Ce formulaire a expiré ou a déjà été envoyé. Consultez votre historique.', 'This form expired or has already been submitted. Check your order history.', 'انتهت صلاحية النموذج أو سبق إرساله. راجع سجل طلباتك.'));
                     }
-                    $fields = clientOrderFields($_POST, $en);
+                    $fields = clientOrderFields($_POST, $lang);
                     $deviceObj = DB::getDeviceByMac($currentMac);
                     if (!$deviceObj || (int)$deviceObj['id'] !== (int)($_SESSION['client_device_id'] ?? 0)) {
-                        throw new InvalidArgumentException($t('Reconnectez votre appareil avant de commander.', 'Reconnect your device before ordering.'));
+                        throw new InvalidArgumentException($t('Reconnectez votre appareil avant de commander.', 'Reconnect your device before ordering.', 'أعد ربط جهازك قبل تقديم الطلب.'));
                     }
-                    $proofPath = saveClientProof($_FILES['proof_file'] ?? null, $en);
+                    $proofPath = saveClientProof($_FILES['proof_file'] ?? null, $lang);
                     $orderId = DB::createOrder($fields + [
                         'order_type' => 'client',
                         'mac_address' => $currentMac,
@@ -221,7 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $msgType = 'error';
                 } catch (Throwable $e) {
                     if ($proofPath && !isset($orderId)) @unlink(__DIR__ . '/' . $proofPath);
-                    $msg = $t('Enregistrement impossible. Vérifiez votre historique avant de réessayer.', 'Could not save your order. Check your order history before trying again.');
+                    $msg = $t('Enregistrement impossible. Vérifiez votre historique avant de réessayer.', 'Could not save your order. Check your order history before trying again.', 'تعذّر حفظ الطلب. راجع سجل الطلبات قبل المحاولة مجددًا.');
                     $msgType = 'error';
                 }
             }
@@ -258,11 +261,11 @@ if ($isClientLogged) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="<?= $en ? 'en' : 'fr' ?>">
+<html lang="<?= $lang ?>" dir="<?= $dir ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $t("Espace Client &amp; Playlists", "My device &amp; playlists") ?> | Dreamania Player</title>
+    <title><?= $t("Espace Client &amp; Playlists", "My device &amp; playlists", 'جهازي وقوائم التشغيل') ?> | Dreamania Player</title>
     <meta name="description" content="Gérez vos playlists IPTV et activez votre abonnement Dreamania Player pour Smart TV et Android TV.">
     <link rel="icon" type="image/png" href="assets/img/icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -660,7 +663,7 @@ if ($isClientLogged) {
         .plan-badge {
             position: absolute;
             top: -12px;
-            right: 18px;
+            inset-inline-end: 18px;
             background: linear-gradient(135deg, #f59e0b, #d97706);
             color: #000;
             font-size: 10px;
@@ -884,6 +887,7 @@ if ($isClientLogged) {
             }
         }
     </style>
+<link rel="stylesheet" href="/assets/public-language.css">
 </head>
 <body>
 
@@ -897,21 +901,21 @@ if ($isClientLogged) {
     <!-- Header Navigation -->
     <header class="portal-header">
         <div class="header-content">
-            <a href="/<?= $en ? '' : '?lang=fr' ?>" class="brand">
+            <a href="/<?= $en ? '' : '?lang='.$lang ?>" class="brand">
                 <img src="assets/img/icon.png" alt="Logo">
                 <div class="brand-text">
                     <h1>DREAMANIA <span style="color:var(--primary);">PLAYER</span></h1>
-                    <span><?= $t("ESPACE CLIENT &amp; PLAYLISTS", "MY DEVICE &amp; PLAYLISTS") ?></span>
+                    <span><?= $t("ESPACE CLIENT &amp; PLAYLISTS", "MY DEVICE &amp; PLAYLISTS", 'جهازي وقوائم التشغيل') ?></span>
                 </div>
             </a>
 
             <div class="header-nav">
-            <a href="?lang=<?= $en ? 'fr' : 'en' ?><?= $receipt ? '&amp;receipt=' . (int)$receipt['id'] : '' ?>" class="btn btn-secondary btn-sm"><?= $en ? 'Français' : 'English' ?></a>
-                <a href="landing.php" class="btn btn-secondary btn-sm">🏠 <?= $t("Accueil", "Home") ?></a>
-                <a href="index.php?panel=1" class="btn btn-secondary btn-sm">💼 <?= $t("Espace Revendeur", "Reseller portal") ?></a>
-                <a href="index.php?admin=1" class="btn btn-secondary btn-sm">⚙️ Admin</a>
+            <?php languageLinks($lang, true, (int)($receipt['id'] ?? 0)); ?>
+                <a href="landing.php" class="btn btn-secondary btn-sm">🏠 <?= $t("Accueil", "Home", 'الرئيسية') ?></a>
+                <a href="index.php?panel=1" class="btn btn-secondary btn-sm">💼 <?= $t("Espace Revendeur", "Reseller portal", 'بوابة الموزّع') ?></a>
+                <a href="index.php?admin=1" class="btn btn-secondary btn-sm">⚙️ <?= $lang === 'ar' ? 'الإدارة' : 'Admin' ?></a>
                 <?php if ($isClientLogged): ?>
-                    <a href="device.php?action=logout" class="btn btn-danger btn-sm"><?= $t("Déconnexion", "Sign out") ?></a>
+                    <a href="device.php?action=logout" class="btn btn-danger btn-sm"><?= $t("Déconnexion", "Sign out", 'تسجيل الخروج') ?></a>
                 <?php endif; ?>
             </div>
         </div>
@@ -928,17 +932,17 @@ if ($isClientLogged) {
 
         <?php if ($receipt):
             $contact = preg_replace('/\D/', '', $whatsapp);
-            $message = sprintf($t('Bonjour Dreamania Player, pouvez-vous vérifier ma commande #%d ? Merci.', 'Hello Dreamania Player, could you check my order #%d? Thank you.'), (int)$receipt['id']);
+            $message = sprintf($t('Bonjour Dreamania Player, pouvez-vous vérifier ma commande #%d ? Merci.', 'Hello Dreamania Player, could you check my order #%d? Thank you.', 'مرحبًا بفريق Dreamania Player، هل يمكنكم التحقّق من طلبي رقم %d؟ شكرًا لكم.'), (int)$receipt['id']);
         ?>
             <section class="card" id="receipt" aria-labelledby="receipt-title">
-                <h2 id="receipt-title"><?= sprintf($t("Commande #%d enregistrée", "Order #%d saved"), (int)$receipt['id']) ?></h2>
-                <p style="margin:14px 0"><?= $receipt['plan'] === 'sub_lifetime' ? $t('À vie', 'Lifetime') : $t('1 an', '1 year') ?> ·
+                <h2 id="receipt-title"><?= sprintf($t("Commande #%d enregistrée", "Order #%d saved", 'تم تسجيل الطلب رقم %d'), (int)$receipt['id']) ?></h2>
+                <p style="margin:14px 0"><?= $receipt['plan'] === 'sub_lifetime' ? $t('À vie', 'Lifetime', 'مدى الحياة') : $t('1 an', '1 year', 'سنة واحدة') ?> ·
                     <?= htmlspecialchars((string)$receipt['amount_dh']) ?> DH ·
-                    <?= $receipt['payment_method'] === 'paypal' ? 'PayPal' : $t('Virement bancaire', 'Bank transfer') ?></p>
-                <p><?= $t("Votre paiement reste à vérifier. La demande est déjà transmise, sans autre démarche obligatoire.", "Your order has been submitted. Payment verification is pending. No further action is required.") ?></p>
+                    <?= $receipt['payment_method'] === 'paypal' ? 'PayPal' : $t('Virement bancaire', 'Bank transfer', 'تحويل بنكي') ?></p>
+                <p><?= $t("Votre paiement reste à vérifier. La demande est déjà transmise, sans autre démarche obligatoire.", "Your order has been submitted. Payment verification is pending. No further action is required.", 'تم إرسال طلبك وهو بانتظار التحقق من الدفع. لا يلزمك اتخاذ أي خطوة أخرى.') ?></p>
                 <?php if (preg_match('/^[1-9][0-9]{7,14}$/D', $contact)): ?>
                     <a class="btn btn-whatsapp" style="margin-top:18px" target="_blank" rel="noopener noreferrer"
-                       href="https://wa.me/<?= $contact ?>?text=<?= rawurlencode($message) ?>"><?= $t("Envoyer un message WhatsApp pour cette commande ↗", "Message us about this order on WhatsApp ↗") ?></a>
+                       href="https://wa.me/<?= $contact ?>?text=<?= rawurlencode($message) ?>"><?= $t("Envoyer un message WhatsApp pour cette commande ↗", "Message us about this order on WhatsApp ↗", 'مراسلتنا عبر واتساب بخصوص هذا الطلب') ?></a>
                 <?php endif; ?>
             </section>
         <?php endif; ?>
@@ -948,9 +952,9 @@ if ($isClientLogged) {
                 <div class="card">
                     <div style="text-align: center; margin-bottom: 24px;">
                         <span style="font-size: 42px;">📺</span>
-                        <h2 style="font-size: 22px; font-weight: 800; margin-top: 8px;"><?= $t("Gérer votre Téléviseur &amp; Playlists", "Manage your TV &amp; playlists") ?></h2>
+                        <h2 style="font-size: 22px; font-weight: 800; margin-top: 8px;"><?= $t("Gérer votre Téléviseur &amp; Playlists", "Manage your TV &amp; playlists", 'إدارة التلفزيون وقوائم التشغيل') ?></h2>
                         <p style="color: var(--text-secondary); font-size: 13px; margin-top: 6px;">
-                            <?= $t("Connectez votre appareil pour téléverser vos listes de chaînes ou activer votre licence.", "Sign in with your device details to upload playlists or activate your license.") ?>
+                            <?= $t("Connectez votre appareil pour téléverser vos listes de chaînes ou activer votre licence.", "Sign in with your device details to upload playlists or activate your license.", 'سجّل الدخول ببيانات جهازك لرفع قوائم التشغيل أو تفعيل الترخيص.') ?>
                         </p>
                     </div>
 
@@ -959,27 +963,27 @@ if ($isClientLogged) {
                         <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
 
                         <div class="form-group">
-                            <label for="mac_address"><?= $t("ADRESSE MAC DE L'APPAREIL", "DEVICE MAC ADDRESS") ?></label>
+                            <label for="mac_address"><?= $t("ADRESSE MAC DE L'APPAREIL", "DEVICE MAC ADDRESS", 'عنوان MAC للجهاز') ?></label>
                             <input type="text" id="mac_address" name="mac_address" required 
                                    placeholder="00:1A:79:XX:XX:XX" autocomplete="off"
                                    style="font-family: 'JetBrains Mono', monospace; font-size: 16px; letter-spacing: 1px;">
                             <small style="color: var(--text-secondary); font-size: 11px; margin-top: 4px; display: block;">
-                                <?= $t("Format: 12 caractères hexadécimaux séparés par des deux-points.", "Enter 12 hexadecimal characters separated by colons.") ?>
+                                <?= $t("Format: 12 caractères hexadécimaux séparés par des deux-points.", "Enter 12 hexadecimal characters separated by colons.", 'أدخل 12 رمزًا يتخللها فاصل النقطتين كما هو موضّح في المثال.') ?>
                             </small>
                         </div>
 
                         <div class="form-group">
-                            <label for="device_key"><?= $t("CLÉ D'APPAREIL (DEVICE KEY)", "DEVICE KEY") ?></label>
+                            <label for="device_key"><?= $t("CLÉ D'APPAREIL (DEVICE KEY)", "DEVICE KEY", 'مفتاح الجهاز') ?></label>
                             <input type="text" id="device_key" name="device_key" required maxlength="6"
-                                   placeholder="Ex: 584920" autocomplete="off"
+                                   placeholder="584920" autocomplete="off"
                                    style="font-family: 'JetBrains Mono', monospace; font-size: 16px; letter-spacing: 2px;">
                             <small style="color: var(--text-secondary); font-size: 11px; margin-top: 4px; display: block;">
-                                <?= $t("Code à 6 chiffres affiché à l'écran de l'application sur votre TV.", "The six-digit code shown in the app on your TV.") ?>
+                                <?= $t("Code à 6 chiffres affiché à l'écran de l'application sur votre TV.", "The six-digit code shown in the app on your TV.", 'الرمز المكوّن من ستة أرقام والظاهر في التطبيق على التلفزيون.') ?>
                             </small>
                         </div>
 
                         <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 10px;">
-                            🔓 <?= $t("Accéder à mon Appareil", "Access my device") ?>
+                            🔓 <?= $t("Accéder à mon Appareil", "Access my device", 'الدخول إلى جهازي') ?>
                         </button>
                     </form>
                 </div>
@@ -988,10 +992,10 @@ if ($isClientLogged) {
                 <div class="guide-box">
                     <div class="guide-icon">💡</div>
                     <div style="font-size: 13px; line-height: 1.6;">
-                        <strong style="color: #fff; font-size: 14px; display: block; margin-bottom: 4px;"><?= $t("Comment trouver vos identifiants ?", "Where can I find my device details?") ?></strong>
-                        <?= $t("1. Lancez", "1. Open") ?> <strong>Dreamania Player</strong> <?= $t("sur votre Smart TV, Box Android ou Fire TV.", "on your Smart TV, Android box or Fire TV.") ?><br>
-                        <?= $t("2. Votre", "2. Your") ?> <strong><?= $t("Adresse MAC", "MAC address") ?></strong> <?= $t("et votre", "and") ?> <strong><?= $t("Clé (Device Key)", "device key") ?></strong> <?= $t("sont affichées en grand sur l'écran d'accueil et dans les Paramètres.", "are on the home screen and in Settings.") ?><br>
-                        <?= $t("3. Saisissez-les ci-dessus pour envoyer vos listes ou activer votre licence.", "3. Enter them above to upload playlists or activate your license.") ?>
+                        <strong style="color: #fff; font-size: 14px; display: block; margin-bottom: 4px;"><?= $t("Comment trouver vos identifiants ?", "Where can I find my device details?", 'أين أجد بيانات جهازي؟') ?></strong>
+                        <?= $t("1. Lancez", "1. Open", '١. افتح') ?> <strong>Dreamania Player</strong> <?= $t("sur votre Smart TV, Box Android ou Fire TV.", "on your Smart TV, Android box or Fire TV.", 'على التلفزيون الذكي أو جهاز أندرويد أو Fire TV.') ?><br>
+                        <?= $t("2. Votre", "2. Your", '٢. ستجد') ?> <strong><?= $t("Adresse MAC", "MAC address", 'عنوان MAC') ?></strong> <?= $t("et votre", "and", 'و') ?> <strong><?= $t("Clé (Device Key)", "device key", 'مفتاح الجهاز') ?></strong> <?= $t("sont affichées en grand sur l'écran d'accueil et dans les Paramètres.", "are on the home screen and in Settings.", 'في الشاشة الرئيسية وفي الإعدادات.') ?><br>
+                        <?= $t("3. Saisissez-les ci-dessus pour envoyer vos listes ou activer votre licence.", "3. Enter them above to upload playlists or activate your license.", '٣. أدخل البيانات أعلاه لرفع قوائمك أو تفعيل الترخيص.') ?>
                     </div>
                 </div>
 
@@ -999,9 +1003,9 @@ if ($isClientLogged) {
                 <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: var(--radius); padding: 14px 18px; margin-top: 18px; display: flex; align-items: center; gap: 14px;">
                     <span style="font-size: 26px;">🔥</span>
                     <div style="font-size: 13px; line-height: 1.5;">
-                        <span style="font-size: 11px; text-transform: uppercase; font-weight: 800; color: #fbbf24; letter-spacing: 0.5px;"><?= $t("Installation sur Smart TV &amp; Fire TV", "Install on Smart TV &amp; Fire TV") ?></span>
+                        <span style="font-size: 11px; text-transform: uppercase; font-weight: 800; color: #fbbf24; letter-spacing: 0.5px;"><?= $t("Installation sur Smart TV &amp; Fire TV", "Install on Smart TV &amp; Fire TV", 'التثبيت على التلفزيون الذكي وFire TV') ?></span>
                         <div style="color: #fff; margin-top: 2px;">
-                            Téléchargez l'application via <strong>Downloader</strong> avec le code : <strong style="font-family: 'JetBrains Mono', monospace; font-size: 18px; color: #fbbf24; letter-spacing: 1.5px;">7454701</strong>
+                            <?= $t("Téléchargez l’application avec ce code Downloader", "Enter this code in Downloader", "استخدم هذا الرمز في تطبيق Downloader") ?> <strong style="font-family: 'JetBrains Mono', monospace; font-size: 18px; color: #fbbf24; letter-spacing: 1.5px;">7454701</strong>
                         </div>
                     </div>
                 </div>
@@ -1009,14 +1013,14 @@ if ($isClientLogged) {
                 <!-- Quick Pricing Highlights -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px;">
                     <div style="background: rgba(139, 92, 246, 0.08); border: 1px solid var(--border-highlight); border-radius: var(--radius); padding: 16px; text-align: center;">
-                        <span style="font-size: 12px; font-weight: 700; color: var(--primary); text-transform: uppercase;"><?= $t("Abonnement 1 An", "One-year subscription") ?></span>
+                        <span style="font-size: 12px; font-weight: 700; color: var(--primary); text-transform: uppercase;"><?= $t("Abonnement 1 An", "One-year subscription", 'اشتراك سنوي') ?></span>
                         <div style="font-size: 24px; font-weight: 800; color: #fff; margin: 4px 0;"><?= $pricing['client_1y_intl'] ?> <span style="font-size: 14px; color: var(--primary);">(<?= htmlspecialchars($price1Y) ?> DH)</span></div>
-                        <span style="font-size: 11px; color: var(--text-secondary);"><?= $t("Renouvellement 12 mois", "12-month renewal") ?></span>
+                        <span style="font-size: 11px; color: var(--text-secondary);"><?= $t("Renouvellement 12 mois", "12-month renewal", 'تجديد لمدة 12 شهرًا') ?></span>
                     </div>
                     <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: var(--radius); padding: 16px; text-align: center;">
-                        <span style="font-size: 12px; font-weight: 700; color: var(--accent-gold); text-transform: uppercase;"><?= $t("Licence À Vie", "Lifetime license") ?></span>
+                        <span style="font-size: 12px; font-weight: 700; color: var(--accent-gold); text-transform: uppercase;"><?= $t("Licence À Vie", "Lifetime license", 'ترخيص مدى الحياة') ?></span>
                         <div style="font-size: 24px; font-weight: 800; color: #fff; margin: 4px 0;"><?= $pricing['client_life_intl'] ?> <span style="font-size: 14px; color: var(--accent-gold);">(<?= htmlspecialchars($priceLife) ?> DH)</span></div>
-                        <span style="font-size: 11px; color: var(--text-secondary);"><?= $t("Paiement unique Lifetime", "One-time payment") ?></span>
+                        <span style="font-size: 11px; color: var(--text-secondary);"><?= $t("Paiement unique Lifetime", "One-time payment", 'دفعة واحدة') ?></span>
                     </div>
                 </div>
             </div>
@@ -1034,45 +1038,45 @@ if ($isClientLogged) {
             ?>
             <div class="device-bar">
                 <div class="device-bar-item">
-                    <span class="bar-label"><?= $t("Adresse MAC", "MAC address") ?></span>
-                    <span class="bar-val">
+                    <span class="bar-label"><?= $t("Adresse MAC", "MAC address", 'عنوان MAC') ?></span>
+                    <span class="bar-val" dir="ltr">
                         <?= htmlspecialchars($clientDevice['mac_address']) ?>
-                        <span class="copy-pill" onclick="copyText('<?= htmlspecialchars($clientDevice['mac_address']) ?>')"><?= $t("Copier", "Copy") ?></span>
+                        <span class="copy-pill" onclick="copyText('<?= htmlspecialchars($clientDevice['mac_address']) ?>')"><?= $t("Copier", "Copy", 'نسخ') ?></span>
                     </span>
                 </div>
                 <div class="device-bar-item">
-                    <span class="bar-label"><?= $t("Clé d'Appareil", "Device key") ?></span>
-                    <span class="bar-val"><?= htmlspecialchars($clientDevice['device_key']) ?></span>
+                    <span class="bar-label"><?= $t("Clé d'Appareil", "Device key", 'مفتاح الجهاز') ?></span>
+                    <span class="bar-val" dir="ltr"><?= htmlspecialchars($clientDevice['device_key']) ?></span>
                 </div>
                 <div class="device-bar-item">
-                    <span class="bar-label"><?= $t("Statut Licence", "License status") ?></span>
+                    <span class="bar-label"><?= $t("Statut Licence", "License status", 'حالة الترخيص') ?></span>
                     <div>
                         <?php if ($access['restricted']): ?>
-                            <span class="status-badge badge-expired"><?= htmlspecialchars($en ? match ($access['status']) {
-                            'deleted' => 'Account deleted. Contact your administrator or reseller.',
-                            'blocked' => 'Device suspended. Contact your reseller.',
-                            default => 'Your license has expired. Renew it to restore access.',
+                            <span class="status-badge badge-expired"><?= htmlspecialchars($lang !== 'fr' ? match ($access['status']) {
+                            'deleted' => $en ? 'Account deleted. Contact your administrator or reseller.' : 'تم حذف الحساب. تواصل مع المسؤول أو الموزّع.',
+                            'blocked' => $en ? 'Device suspended. Contact your reseller.' : 'الجهاز موقوف. تواصل مع الموزّع.',
+                            default => $en ? 'Your license has expired. Renew it to restore access.' : 'انتهت صلاحية الترخيص. جدّد الاشتراك لاستعادة الوصول.',
                         } : $access['reason']) ?></span>
                         <?php elseif ($isLifetime): ?>
-                            <span class="status-badge badge-lifetime">⭐ <?= $t("Lifetime VIP (Illimité)", "Lifetime VIP") ?></span>
+                            <span class="status-badge badge-lifetime">⭐ <?= $t("Lifetime VIP (Illimité)", "Lifetime VIP", 'عضوية VIP مدى الحياة') ?></span>
                         <?php elseif ($isPaid): ?>
-                            <span class="status-badge badge-active">✅ <?= $t("Actif (1 An)", "Active (1 year)") ?></span>
+                            <span class="status-badge badge-active">✅ <?= $t("Actif (1 An)", "Active (1 year)", 'نشط لمدة سنة') ?></span>
                         <?php elseif ($isTrial): ?>
-                            <span class="status-badge badge-trial">⏳ <?= $t("Essai Gratuit", "Free trial") ?></span>
+                            <span class="status-badge badge-trial">⏳ <?= $t("Essai Gratuit", "Free trial", 'تجربة مجانية') ?></span>
                         <?php else: ?>
-                            <span class="status-badge badge-trial"><?= $t("En cours", "In progress") ?></span>
+                            <span class="status-badge badge-trial"><?= $t("En cours", "In progress", 'قيد المعالجة') ?></span>
                         <?php endif; ?>
                     </div>
                 </div>
                 <div class="device-bar-item">
-                    <span class="bar-label"><?= $t("Date d'Expiration", "Expiry date") ?></span>
-                    <span class="bar-val" style="font-size: 15px;">
-                        <?= $isLifetime ? $t('Accès Permanent', 'Permanent access') : htmlspecialchars($expiry) ?>
+                    <span class="bar-label"><?= $t("Date d'Expiration", "Expiry date", 'تاريخ الانتهاء') ?></span>
+                    <span class="bar-val" dir="ltr" style="font-size: 15px;">
+                        <?= $isLifetime ? $t('Accès Permanent', 'Permanent access', 'وصول دائم') : htmlspecialchars($expiry) ?>
                     </span>
                 </div>
-                <div class="device-bar-item" style="text-align: right;">
+                <div class="device-bar-item" style="text-align: end;">
                     <a href="#activation-section" class="btn btn-gold btn-sm">
-                        ⚡ <?= $t("Activer / Prolonger", "Activate / Renew") ?>
+                        ⚡ <?= $t("Activer / Prolonger", "Activate / Renew", 'تفعيل أو تجديد') ?>
                     </a>
                 </div>
             </div>
@@ -1082,19 +1086,19 @@ if ($isClientLogged) {
                 <div class="card-header">
                     <div class="card-title">
                         <span>📋</span>
-                        <span><?= $t("Mes Playlists Connectées", "My playlists") ?> (<?= count($clientPlaylists) ?>)</span>
+                        <span><?= $t("Mes Playlists Connectées", "My playlists", 'قوائم التشغيل') ?> (<?= count($clientPlaylists) ?>)</span>
                     </div>
                     <a href="#add-playlist-box" class="btn btn-primary btn-sm">
-                        ➕ <?= $t("Ajouter une Playlist", "Add a playlist") ?>
+                        ➕ <?= $t("Ajouter une Playlist", "Add a playlist", 'إضافة قائمة تشغيل') ?>
                     </a>
                 </div>
 
                 <?php if (empty($clientPlaylists)): ?>
                     <div style="text-align: center; padding: 40px 20px; color: var(--text-secondary);">
                         <span style="font-size: 40px; display: block; margin-bottom: 10px;">📡</span>
-                        <h3 style="color: #fff; font-size: 16px; margin-bottom: 6px;"><?= $t("Aucune playlist configurée pour cet appareil", "No playlists on this device") ?></h3>
+                        <h3 style="color: #fff; font-size: 16px; margin-bottom: 6px;"><?= $t("Aucune playlist configurée pour cet appareil", "No playlists on this device", 'لا توجد قوائم تشغيل على هذا الجهاز') ?></h3>
                         <p style="font-size: 13px; max-width: 480px; margin: 0 auto;">
-                            <?= $t("Ajoutez votre lien M3U ou vos identifiants Xtream Codes ci-dessous pour profiter de vos chaînes immédiatement sur votre TV.", "Enter your M3U link or Xtream Codes credentials below to watch your channels on TV.") ?>
+                            <?= $t("Ajoutez votre lien M3U ou vos identifiants Xtream Codes ci-dessous pour profiter de vos chaînes immédiatement sur votre TV.", "Enter your M3U link or Xtream Codes credentials below to watch your channels on TV.", 'أدخل رابط M3U أو بيانات Xtream Codes أدناه لمشاهدة قنواتك على التلفزيون.') ?>
                         </p>
                     </div>
                 <?php else: ?>
@@ -1102,11 +1106,11 @@ if ($isClientLogged) {
                         <table>
                             <thead>
                                 <tr>
-                                    <th><?= $t("Nom de la Playlist", "Playlist name") ?></th>
-                                    <th>Type</th>
-                                    <th><?= $t("Code Parental (PIN)", "Parental PIN") ?></th>
-                                    <th><?= $t("Date d'Ajout", "Date added") ?></th>
-                                    <th style="text-align: right;">Actions</th>
+                                    <th><?= $t("Nom de la Playlist", "Playlist name", 'اسم القائمة') ?></th>
+                                    <th><?= $lang === 'ar' ? 'النوع' : 'Type' ?></th>
+                                    <th><?= $t("Code Parental (PIN)", "Parental PIN", 'رمز الرقابة الأبوية') ?></th>
+                                    <th><?= $t("Date d'Ajout", "Date added", 'تاريخ الإضافة') ?></th>
+                                    <th style="text-align: end;"><?= $lang === 'ar' ? 'الإجراءات' : 'Actions' ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1116,44 +1120,44 @@ if ($isClientLogged) {
                                             <strong style="color: #fff;"><?= htmlspecialchars($pl['name']) ?></strong>
                                             <?php if ($pl['type'] === 'ibo'): ?>
                                                 <div style="font-size: 11px; color: var(--text-secondary); font-family: monospace;">
-                                                    User: <?= htmlspecialchars($pl['username'] ?? '') ?>
+                                                <?= $t('Utilisateur','User','المستخدم') ?> · <bdi><?= htmlspecialchars($pl['username'] ?? '') ?></bdi>
                                                 </div>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <span style="padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: rgba(255,255,255,0.06);">
-                                                <?= $pl['type'] === 'ibo' ? 'Xtream Codes' : $t('Lien M3U', 'M3U link') ?>
+                                                <?= $pl['type'] === 'ibo' ? 'Xtream Codes' : $t('Lien M3U', 'M3U link', 'رابط M3U') ?>
                                             </span>
                                         </td>
                                         <td>
                                             <?php if (!empty($pl['is_protected']) && $pl['is_protected'] === '1'): ?>
-                                                <span style="color: #f59e0b; font-weight: 700; font-size: 12px;">🔒 <?= $t("Protégé (PIN)", "PIN protected") ?></span>
+                                                <span style="color: #f59e0b; font-weight: 700; font-size: 12px;">🔒 <?= $t("Protégé (PIN)", "PIN protected", 'محمي برمز') ?></span>
                                             <?php else: ?>
-                                                <span style="color: #94a3b8; font-size: 12px;">🔓 Public</span>
+                                                <span style="color: #94a3b8; font-size: 12px;">🔓 <?= $lang === 'ar' ? 'متاحة للجميع' : 'Public' ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td style="color: var(--text-secondary); font-size: 12px;">
                                             <?= htmlspecialchars(substr($pl['created_at'] ?? '', 0, 10)) ?>
                                         </td>
-                                        <td style="text-align: right; white-space: nowrap;">
+                                        <td style="text-align: end; white-space: nowrap;">
                                             <!-- Toggle Protection Form -->
                                             <form method="post" action="device.php" style="display: inline-block;">
                                                 <input type="hidden" name="action" value="toggle_protection">
                                                 <input type="hidden" name="playlist_id" value="<?= (int)$pl['id'] ?>">
                                                 <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
-                                                <button type="submit" class="btn btn-secondary btn-sm" title="<?= $t("Activer / Désactiver le verrouillage parental", "Toggle parental lock") ?>">
-                                                    <?= (!empty($pl['is_protected']) && $pl['is_protected'] === '1') ? $t('🔓 Déverrouiller', '🔓 Unlock') : $t('🔒 Verrouiller', '🔒 Lock') ?>
+                                                <button type="submit" class="btn btn-secondary btn-sm" title="<?= $t("Activer / Désactiver le verrouillage parental", "Toggle parental lock", 'تفعيل الرقابة الأبوية أو إيقافها') ?>">
+                                                    <?= (!empty($pl['is_protected']) && $pl['is_protected'] === '1') ? $t('🔓 Déverrouiller', '🔓 Unlock', '🔓 فتح القفل') : $t('🔒 Verrouiller', '🔒 Lock', '🔒 قفل') ?>
                                                 </button>
                                             </form>
 
                                             <!-- Delete Form -->
-                                            <form method="post" action="device.php" style="display: inline-block; margin-left: 6px;" 
-                                                  onsubmit="return confirm('<?= $t("Êtes-vous sûr de vouloir supprimer cette playlist ?", "Delete this playlist?") ?>');">
+                                            <form method="post" action="device.php" style="display: inline-block; margin-inline-start: 6px;"
+                                                  onsubmit="return confirm('<?= $t("Êtes-vous sûr de vouloir supprimer cette playlist ?", "Delete this playlist?", 'هل تريد حذف قائمة التشغيل هذه؟') ?>');">
                                                 <input type="hidden" name="action" value="delete_playlist">
                                                 <input type="hidden" name="playlist_id" value="<?= (int)$pl['id'] ?>">
                                                 <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
                                                 <button type="submit" class="btn btn-danger btn-sm">
-                                                    🗑️ <?= $t("Supprimer", "Delete") ?>
+                                                    🗑️ <?= $t("Supprimer", "Delete", 'حذف') ?>
                                                 </button>
                                             </form>
                                         </td>
@@ -1170,13 +1174,13 @@ if ($isClientLogged) {
                 <div class="card-header">
                     <div class="card-title">
                         <span>➕</span>
-                        <span><?= $t("Ajouter une Nouvelle Playlist sur ma TV", "Add a new playlist to my TV") ?></span>
+                        <span><?= $t("Ajouter une Nouvelle Playlist sur ma TV", "Add a new playlist to my TV", 'إضافة قائمة تشغيل جديدة إلى التلفزيون') ?></span>
                     </div>
                 </div>
 
                 <div class="nav-tabs">
                     <button class="tab-btn active" onclick="switchPlaylistTab('tab-m3u')">
-                        🔗 <?= $t("Lien M3U / M3U8", "M3U / M3U8 link") ?>
+                        🔗 <?= $t("Lien M3U / M3U8", "M3U / M3U8 link", 'رابط M3U أو M3U8') ?>
                     </button>
                     <button class="tab-btn" onclick="switchPlaylistTab('tab-xtream')">
                         ⚡ Xtream Codes API
@@ -1190,41 +1194,41 @@ if ($isClientLogged) {
                         <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
 
                         <div class="form-group">
-                            <label for="m3u_name"><?= $t("NOM DE LA PLAYLIST", "PLAYLIST NAME") ?></label>
-                            <input type="text" id="m3u_name" name="name" required placeholder="<?= $t("Ex: Mon Abonnement IPTV", "My IPTV subscription") ?>" value="Mon IPTV">
+                            <label for="m3u_name"><?= $t("NOM DE LA PLAYLIST", "PLAYLIST NAME", 'اسم قائمة التشغيل') ?></label>
+                            <input type="text" id="m3u_name" name="name" required placeholder="<?= $t("Ex: Mon Abonnement IPTV", "My IPTV subscription", 'اشتراكي في IPTV') ?>" value="<?= $t('Mon IPTV','My IPTV','قائمتي') ?>">
                         </div>
 
                         <div class="form-group">
-                            <label for="m3u_url"><?= $t("OPTION A : LIEN URL DE LA PLAYLIST (M3U / M3U8)", "OPTION A · PLAYLIST URL (M3U / M3U8)") ?></label>
+                            <label for="m3u_url"><?= $t("OPTION A : LIEN URL DE LA PLAYLIST (M3U / M3U8)", "OPTION A · PLAYLIST URL (M3U / M3U8)", 'الخيار الأول · رابط القائمة (M3U أو M3U8)') ?></label>
                             <input type="url" id="m3u_url" name="url" placeholder="http://serveur.com:8080/get.php?username=...&amp;password=...&amp;type=m3u_plus">
                             <small style="color: var(--text-secondary); font-size: 11px; margin-top: 4px; display: block;">
-                                <?= $t("Collez ici le lien M3U fourni par votre fournisseur IPTV.", "Paste the M3U link from your provider.") ?>
+                                <?= $t("Collez ici le lien M3U fourni par votre fournisseur IPTV.", "Paste the M3U link from your provider.", 'ألصق رابط M3U الذي حصلت عليه من مزوّد الخدمة.') ?>
                             </small>
                         </div>
 
                         <div style="display:flex; align-items:center; gap:12px; margin: 16px 0;">
                             <div style="flex:1; height:1px; background:var(--border);"></div>
-                            <span style="color:var(--text-secondary); font-size:12px; font-weight:700;"><?= $t("OU TÉLÉVERSEZ UN FICHIER DE PLAYLIST", "OR UPLOAD A PLAYLIST FILE") ?></span>
+                            <span style="color:var(--text-secondary); font-size:12px; font-weight:700;"><?= $t("OU TÉLÉVERSEZ UN FICHIER DE PLAYLIST", "OR UPLOAD A PLAYLIST FILE", 'أو ارفع ملف القائمة') ?></span>
                             <div style="flex:1; height:1px; background:var(--border);"></div>
                         </div>
 
                         <div class="form-group" style="background: rgba(255, 255, 255, 0.03); border: 2px dashed rgba(139, 92, 246, 0.35); border-radius: var(--radius-sm); padding: 18px; text-align: center;">
                             <label for="m3u_file" style="display:block; margin-bottom: 8px; font-weight: 700; color: #fff; cursor: pointer;">
-                                📁 <?= $t("OPTION B : UPLOADER UN FICHIER LOCAL", "OPTION B · UPLOAD A LOCAL FILE") ?> (.m3u, .m3u8)
+                                📁 <?= $t("OPTION B : UPLOADER UN FICHIER LOCAL", "OPTION B · UPLOAD A LOCAL FILE", 'الخيار الثاني · رفع ملف من جهازك') ?> (.m3u, .m3u8)
                             </label>
                             <input type="file" id="m3u_file" name="m3u_file" accept=".m3u,.m3u8,.txt" style="display:inline-block; width:auto; font-size: 13px;">
                             <small style="color: var(--text-secondary); font-size: 11px; margin-top: 6px; display: block;">
-                                <?= $t("Sélectionnez directement le fichier M3U téléchargé sur votre smartphone ou votre ordinateur.", "Select the M3U file from your phone or computer.") ?>
+                                <?= $t("Sélectionnez directement le fichier M3U téléchargé sur votre smartphone ou votre ordinateur.", "Select the M3U file from your phone or computer.", 'اختر ملف M3U من هاتفك أو حاسوبك.') ?>
                             </small>
                         </div>
 
                         <label class="checkbox-label">
                             <input type="checkbox" name="is_protected" value="1">
-                            <span><?= $t("Protéger cette playlist avec le code parental (PIN par défaut: 0000)", "Protect this playlist with a parental PIN (default 0000)") ?></span>
+                            <span><?= $t("Protéger cette playlist avec le code parental (PIN par défaut: 0000)", "Protect this playlist with a parental PIN (default 0000)", 'حماية القائمة برمز الرقابة الأبوية (الرمز الافتراضي 0000)') ?></span>
                         </label>
 
                         <button type="submit" class="btn btn-primary btn-lg" style="margin-top: 20px;">
-                            🚀 <?= $t("Envoyer la Playlist M3U vers ma TV", "Send M3U playlist to my TV") ?>
+                            🚀 <?= $t("Envoyer la Playlist M3U vers ma TV", "Send M3U playlist to my TV", 'إرسال قائمة M3U إلى التلفزيون') ?>
                         </button>
                     </form>
                 </div>
@@ -1236,33 +1240,33 @@ if ($isClientLogged) {
                         <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
 
                         <div class="form-group">
-                            <label for="xtream_name"><?= $t("NOM DE LA PLAYLIST", "PLAYLIST NAME") ?></label>
-                            <input type="text" id="xtream_name" name="name" required placeholder="<?= $t("Ex: Serveur VIP", "VIP server") ?>" value="Serveur VIP">
+                            <label for="xtream_name"><?= $t("NOM DE LA PLAYLIST", "PLAYLIST NAME", 'اسم قائمة التشغيل') ?></label>
+                            <input type="text" id="xtream_name" name="name" required placeholder="<?= $t("Ex: Serveur VIP", "VIP server", 'خادم VIP') ?>" value="<?= $t('Serveur VIP','VIP server','خادم VIP') ?>">
                         </div>
 
                         <div class="form-group">
-                            <label for="xtream_server"><?= $t("URL DU SERVEUR / DNS XTREAM", "XTREAM SERVER URL / DNS") ?></label>
+                            <label for="xtream_server"><?= $t("URL DU SERVEUR / DNS XTREAM", "XTREAM SERVER URL / DNS", 'رابط خادم Xtream أو عنوان DNS') ?></label>
                             <input type="url" id="xtream_server" name="server_url" required placeholder="http://monserveur.net:8080">
                         </div>
 
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                             <div class="form-group">
-                                <label for="xtream_user"><?= $t("NOM D'UTILISATEUR (USERNAME)", "USERNAME") ?></label>
-                                <input type="text" id="xtream_user" name="username" required placeholder="<?= $t("Nom d'utilisateur", "Username") ?>">
+                                <label for="xtream_user"><?= $t("NOM D'UTILISATEUR (USERNAME)", "USERNAME", 'اسم المستخدم') ?></label>
+                                <input type="text" id="xtream_user" name="username" required placeholder="<?= $t("Nom d'utilisateur", "Username", 'اسم المستخدم') ?>">
                             </div>
                             <div class="form-group">
-                                <label for="xtream_pass"><?= $t("MOT DE PASSE (PASSWORD)", "PASSWORD") ?></label>
-                                <input type="password" id="xtream_pass" name="password" required placeholder="<?= $t("Mot de passe", "Password") ?>">
+                                <label for="xtream_pass"><?= $t("MOT DE PASSE (PASSWORD)", "PASSWORD", 'كلمة المرور') ?></label>
+                                <input type="password" id="xtream_pass" name="password" required placeholder="<?= $t("Mot de passe", "Password", 'كلمة المرور') ?>">
                             </div>
                         </div>
 
                         <label class="checkbox-label">
                             <input type="checkbox" name="is_protected" value="1">
-                            <span><?= $t("Protéger cette playlist avec le code parental (PIN par défaut: 0000)", "Protect this playlist with a parental PIN (default 0000)") ?></span>
+                            <span><?= $t("Protéger cette playlist avec le code parental (PIN par défaut: 0000)", "Protect this playlist with a parental PIN (default 0000)", 'حماية القائمة برمز الرقابة الأبوية (الرمز الافتراضي 0000)') ?></span>
                         </label>
 
                         <button type="submit" class="btn btn-primary btn-lg" style="margin-top: 20px;">
-                            🚀 <?= $t("Connecter Xtream Codes vers ma TV", "Connect Xtream Codes to my TV") ?>
+                            🚀 <?= $t("Connecter Xtream Codes vers ma TV", "Connect Xtream Codes to my TV", 'ربط Xtream Codes بالتلفزيون') ?>
                         </button>
                     </form>
                 </div>
@@ -1273,12 +1277,12 @@ if ($isClientLogged) {
                 <div class="card-header">
                     <div class="card-title">
                         <span>💳</span>
-                        <span><?= $t("Activer ou Prolonger mon Abonnement Dreamania Player", "Activate or renew Dreamania Player") ?></span>
+                        <span><?= $t("Activer ou Prolonger mon Abonnement Dreamania Player", "Activate or renew Dreamania Player", 'تفعيل أو تجديد اشتراك Dreamania Player') ?></span>
                     </div>
                 </div>
 
                 <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 24px;">
-                    <?= $t("Activez votre appareil en toute sécurité. Choisissez votre formule et payez simplement par", "Choose a plan and pay by") ?> <strong><?= $t("Virement Bancaire (RIB Maroc)", "Bank transfer (Morocco)") ?></strong> <?= $t("ou par", "or") ?> <strong>PayPal</strong>.
+                    <?= $t("Activez votre appareil en toute sécurité. Choisissez votre formule et payez simplement par", "Choose a plan and pay by", 'اختر الباقة وادفع عبر') ?> <strong><?= $t("Virement Bancaire (RIB Maroc)", "Bank transfer (Morocco)", 'تحويل بنكي داخل المغرب') ?></strong> <?= $t("ou par", "or", 'أو') ?> <strong>PayPal</strong>.
                 </p>
 
                 <form method="post" action="device.php" enctype="multipart/form-data" id="order-form">
@@ -1287,44 +1291,44 @@ if ($isClientLogged) {
                     <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
 
                     <!-- Plan Selection -->
-                    <label style="font-weight: 700; margin-bottom: 10px; display: block; color: #fff;"><?= $t("1. CHOISISSEZ VOTRE FORMULE :", "1. CHOOSE YOUR PLAN") ?></label>
+                    <label style="font-weight: 700; margin-bottom: 10px; display: block; color: #fff;"><?= $t("1. CHOISISSEZ VOTRE FORMULE :", "1. CHOOSE YOUR PLAN", '١. اختر الباقة') ?></label>
                     <div class="plan-cards">
                         <label class="plan-card selected" onclick="selectPlan('sub_1y', this)">
                             <input type="radio" name="plan" value="sub_1y" checked>
                             <div class="plan-header">
-                                <div class="plan-title"><?= $t("Abonnement 1 An", "One-year subscription") ?></div>
+                                <div class="plan-title"><?= $t("Abonnement 1 An", "One-year subscription", 'اشتراك سنوي') ?></div>
                                 <div class="plan-price"><?= $pricing['client_1y_intl'] ?> <span style="font-size: 13px; color: var(--text-secondary);">(<?= htmlspecialchars($price1Y) ?> DH)</span></div>
                             </div>
                             <ul style="list-style: none; font-size: 12px; color: var(--text-secondary); line-height: 1.8;">
-                                <li>✔️ <?= $t("Accès complet pendant 12 mois", "Full access for 12 months") ?></li>
-                                <li>✔️ <?= $t("Compatible M3U &amp; Xtream Codes", "Supports M3U &amp; Xtream Codes") ?></li>
-                                <li>✔️ <?= $t("Mises à jour gratuites incluses", "Free updates included") ?></li>
+                                <li>✔️ <?= $t("Accès complet pendant 12 mois", "Full access for 12 months", 'وصول كامل لمدة 12 شهرًا') ?></li>
+                                <li>✔️ <?= $t("Compatible M3U &amp; Xtream Codes", "Supports M3U &amp; Xtream Codes", 'يدعم M3U وXtream Codes') ?></li>
+                                <li>✔️ <?= $t("Mises à jour gratuites incluses", "Free updates included", 'تحديثات مجانية') ?></li>
                             </ul>
                         </label>
 
                         <label class="plan-card" onclick="selectPlan('sub_lifetime', this)">
-                            <span class="plan-badge"><?= $t("RECOMMANDÉ", "RECOMMENDED") ?></span>
+                            <span class="plan-badge"><?= $t("RECOMMANDÉ", "RECOMMENDED", 'نوصي به') ?></span>
                             <input type="radio" name="plan" value="sub_lifetime">
                             <div class="plan-header">
-                                <div class="plan-title"><?= $t("Licence Lifetime (À Vie)", "Lifetime license") ?></div>
+                                <div class="plan-title"><?= $t("Licence Lifetime (À Vie)", "Lifetime license", 'ترخيص مدى الحياة') ?></div>
                                 <div class="plan-price" style="color: var(--accent-gold);"><?= $pricing['client_life_intl'] ?> <span style="font-size: 13px; color: var(--text-secondary);">(<?= htmlspecialchars($priceLife) ?> DH)</span></div>
                             </div>
                             <ul style="list-style: none; font-size: 12px; color: var(--text-secondary); line-height: 1.8;">
-                                <li>⭐ <strong><?= $t("Paiement unique, plus jamais de frais", "One-time payment") ?></strong></li>
-                                <li>✔️ <?= $t("Activation permanente de votre téléviseur", "Permanent TV activation") ?></li>
-                                <li>✔️ <?= $t("Support prioritaire VIP", "Priority VIP support") ?></li>
+                                <li>⭐ <strong><?= $t("Paiement unique, plus jamais de frais", "One-time payment", 'دفعة واحدة') ?></strong></li>
+                                <li>✔️ <?= $t("Activation permanente de votre téléviseur", "Permanent TV activation", 'تفعيل دائم للتلفزيون') ?></li>
+                                <li>✔️ <?= $t("Support prioritaire VIP", "Priority VIP support", 'أولوية في الدعم') ?></li>
                             </ul>
                         </label>
                     </div>
 
                     <!-- Payment Method Selection -->
-                    <label style="font-weight: 700; margin-bottom: 10px; display: block; color: #fff;"><?= $t("2. MODE DE PAIEMENT :", "2. PAYMENT METHOD") ?></label>
+                    <label style="font-weight: 700; margin-bottom: 10px; display: block; color: #fff;"><?= $t("2. MODE DE PAIEMENT :", "2. PAYMENT METHOD", '٢. طريقة الدفع') ?></label>
                     <div class="nav-tabs" style="margin-bottom: 18px;">
                         <button type="button" class="tab-btn active" id="btn-pay-rib" onclick="selectPaymentMethod('rib')">
-                            🏦 <?= $t("Virement Bancaire (RIB Maroc)", "Bank transfer (Morocco)") ?>
+                            🏦 <?= $t("Virement Bancaire (RIB Maroc)", "Bank transfer (Morocco)", 'تحويل بنكي داخل المغرب') ?>
                         </button>
                         <button type="button" class="tab-btn" id="btn-pay-paypal" onclick="selectPaymentMethod('paypal')">
-                            🅿️ <?= $t("PayPal / Carte Bancaire", "PayPal / Card") ?>
+                            🅿️ <?= $t("PayPal / Carte Bancaire", "PayPal / Card", 'باي بال أو بطاقة بنكية') ?>
                         </button>
                     </div>
                     <input type="hidden" name="payment_method" id="payment_method_input" value="rib">
@@ -1332,31 +1336,31 @@ if ($isClientLogged) {
                     <!-- RIB Instructions Box -->
                     <div id="box-rib" class="payment-box">
                         <strong style="color: #fff; font-size: 14px; display: block; margin-bottom: 12px;">
-                            <?= $t("Coordonnées Bancaires Officielles (Virement instantané ou standard) :", "Bank details for standard or instant transfers") ?>
+                            <?= $t("Coordonnées Bancaires Officielles (Virement instantané ou standard) :", "Bank details for standard or instant transfers", 'بيانات الحساب للتحويل الفوري أو العادي') ?>
                         </strong>
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; font-size: 13px;">
                             <div>
-                                <span style="color: var(--text-secondary); display: block; font-size: 11px;"><?= $t("BANQUE", "BANK") ?></span>
+                                <span style="color: var(--text-secondary); display: block; font-size: 11px;"><?= $t("BANQUE", "BANK", 'البنك') ?></span>
                                 <strong style="color: #fff;"><?= htmlspecialchars($ribBank) ?></strong>
                             </div>
                             <div>
-                                <span style="color: var(--text-secondary); display: block; font-size: 11px;"><?= $t("TITULAIRE DU COMPTE", "ACCOUNT HOLDER") ?></span>
+                                <span style="color: var(--text-secondary); display: block; font-size: 11px;"><?= $t("TITULAIRE DU COMPTE", "ACCOUNT HOLDER", 'صاحب الحساب') ?></span>
                                 <strong style="color: #fff;"><?= htmlspecialchars($ribAccount) ?></strong>
                             </div>
                             <div>
-                                <span style="color: var(--text-secondary); display: block; font-size: 11px;">CODE SWIFT / BIC</span>
+                                <span style="color: var(--text-secondary); display: block; font-size: 11px;"><?= $lang === 'ar' ? 'رمز SWIFT / BIC' : 'CODE SWIFT / BIC' ?></span>
                                 <strong style="color: #fff;"><?= htmlspecialchars($ribSwift) ?></strong>
                             </div>
                         </div>
 
                         <div style="margin-top: 16px; background: rgba(0,0,0,0.4); padding: 12px 16px; border-radius: var(--radius-sm); border: 1px dashed var(--border-highlight);">
-                            <span style="color: var(--text-secondary); font-size: 11px; display: block; margin-bottom: 4px;"><?= $t("RIB (24 CHIFFRES)", "BANK ACCOUNT (24 DIGITS)") ?></span>
+                            <span style="color: var(--text-secondary); font-size: 11px; display: block; margin-bottom: 4px;"><?= $t("RIB (24 CHIFFRES)", "BANK ACCOUNT (24 DIGITS)", 'رقم الحساب البنكي (24 رقمًا)') ?></span>
                             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
                                 <strong style="font-family: 'JetBrains Mono', monospace; font-size: 16px; color: #fbbf24; letter-spacing: 1px;">
-                                    <?= htmlspecialchars($ribNumber) ?>
+                                    <bdi dir="ltr"><?= htmlspecialchars($ribNumber) ?></bdi>
                                 </strong>
                                 <button type="button" class="btn btn-secondary btn-sm" onclick="copyText('<?= htmlspecialchars(str_replace(' ', '', $ribNumber)) ?>')">
-                                    📋 <?= $t("Copier le RIB", "Copy bank details") ?>
+                                    📋 <?= $t("Copier le RIB", "Copy bank details", 'نسخ رقم الحساب') ?>
                                 </button>
                             </div>
                         </div>
@@ -1365,46 +1369,46 @@ if ($isClientLogged) {
                     <!-- PayPal Instructions Box -->
                     <div id="box-paypal" class="payment-box" style="display: none;">
                         <strong style="color: #fff; font-size: 14px; display: block; margin-bottom: 12px;">
-                            <?= $t("Paiement Sécurisé PayPal :", "Pay with PayPal") ?>
+                            <?= $t("Paiement Sécurisé PayPal :", "Pay with PayPal", 'الدفع عبر باي بال') ?>
                         </strong>
                         <p style="color: var(--text-secondary); font-size: 13px; line-height: 1.6; margin-bottom: 14px;">
-                            <?= $t("Ouvrez PayPal pour effectuer le paiement et conservez la référence de la transaction.", "Open PayPal to pay and keep your transaction ID.") ?>
+                            <?= $t("Ouvrez PayPal pour effectuer le paiement et conservez la référence de la transaction.", "Open PayPal to pay and keep your transaction ID.", 'افتح PayPal لإتمام الدفع واحتفظ بمرجع المعاملة.') ?>
                         </p>
                         <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
                             <a href="<?= htmlspecialchars($paypalMe) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
-                                🔗 <?= $t("Ouvrir mon lien PayPal.me", "Open PayPal.me") ?>
+                                🔗 <?= $t("Ouvrir mon lien PayPal.me", "Open PayPal.me", 'فتح PayPal.me') ?>
                             </a>
-                            <span style="color: var(--text-secondary); font-size: 12px;"><?= $t("ou envoyer à :", "or send to") ?> <strong style="color: #fff;"><?= htmlspecialchars($paypalEmail) ?></strong></span>
+                            <span style="color: var(--text-secondary); font-size: 12px;"><?= $t("ou envoyer à :", "or send to", 'أو أرسل إلى') ?> <strong style="color: #fff;"><?= htmlspecialchars($paypalEmail) ?></strong></span>
                         </div>
                     </div>
 
                     <!-- Customer Contact & Proof Fields -->
-                    <label style="font-weight: 700; margin: 20px 0 10px; display: block; color: #fff;"><?= $t("3. VOS INFORMATIONS &amp; JUSTIFICATIF :", "3. YOUR DETAILS &amp; RECEIPT") ?></label>
+                    <label style="font-weight: 700; margin: 20px 0 10px; display: block; color: #fff;"><?= $t("3. VOS INFORMATIONS &amp; JUSTIFICATIF :", "3. YOUR DETAILS &amp; RECEIPT", '٣. بياناتك وإيصال الدفع') ?></label>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
                         <div class="form-group">
-                            <label for="customer_name"><?= $t("VOTRE NOM COMPLET", "FULL NAME") ?></label>
-                            <input type="text" id="customer_name" name="customer_name" value="<?= htmlspecialchars(is_string($_POST['customer_name'] ?? null) ? $_POST['customer_name'] : '', ENT_QUOTES) ?>" required placeholder="<?= $t("Nom &amp; Prénom", "First and last name") ?>">
+                            <label for="customer_name"><?= $t("VOTRE NOM COMPLET", "FULL NAME", 'الاسم الكامل') ?></label>
+                            <input type="text" dir="auto" id="customer_name" name="customer_name" value="<?= htmlspecialchars(is_string($_POST['customer_name'] ?? null) ? $_POST['customer_name'] : '', ENT_QUOTES) ?>" required placeholder="<?= $t("Nom &amp; Prénom", "First and last name", 'الاسم الشخصي والعائلي') ?>">
                         </div>
                         <div class="form-group">
-                            <label for="customer_phone"><?= $t("NUMÉRO WHATSAPP", "WHATSAPP NUMBER") ?></label>
+                            <label for="customer_phone"><?= $t("NUMÉRO WHATSAPP", "WHATSAPP NUMBER", 'رقم واتساب') ?></label>
                             <input type="tel" id="customer_phone" name="customer_phone" value="<?= htmlspecialchars(is_string($_POST['customer_phone'] ?? null) ? $_POST['customer_phone'] : '', ENT_QUOTES) ?>" required placeholder="+212 6XX XX XX XX">
                         </div>
                     </div>
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
                         <div class="form-group">
-                            <label for="transaction_ref"><?= $t("RÉFÉRENCE DE TRANSACTION (OBLIGATOIRE)", "TRANSACTION ID (REQUIRED)") ?></label>
-                            <input type="text" id="transaction_ref" name="transaction_ref" value="<?= htmlspecialchars(is_string($_POST['transaction_ref'] ?? null) ? $_POST['transaction_ref'] : '', ENT_QUOTES) ?>" required minlength="3" maxlength="255" placeholder="<?= $t("Ex: N° Opération CIH ou Transaction PayPal", "Bank reference or PayPal transaction ID") ?>">
+                            <label for="transaction_ref"><?= $t("RÉFÉRENCE DE TRANSACTION (OBLIGATOIRE)", "TRANSACTION ID (REQUIRED)", 'مرجع المعاملة (إلزامي)') ?></label>
+                            <input type="text" id="transaction_ref" name="transaction_ref" value="<?= htmlspecialchars(is_string($_POST['transaction_ref'] ?? null) ? $_POST['transaction_ref'] : '', ENT_QUOTES) ?>" required minlength="3" maxlength="255" placeholder="<?= $t("Ex: N° Opération CIH ou Transaction PayPal", "Bank reference or PayPal transaction ID", 'مرجع التحويل البنكي أو معرّف معاملة PayPal') ?>">
                         </div>
                         <div class="form-group">
-                            <label for="proof_file"><?= $t("REÇU DE VIREMENT / CAPTURE D'ÉCRAN (FACULTATIF · JPG, PNG, WEBP, PDF · 10 MO MAX.)", "RECEIPT OR SCREENSHOT (OPTIONAL · JPG, PNG, WEBP, PDF · MAX 10 MB)") ?></label>
+                            <label for="proof_file"><?= $t("REÇU DE VIREMENT / CAPTURE D'ÉCRAN (FACULTATIF · JPG, PNG, WEBP, PDF · 10 MO MAX.)", "RECEIPT OR SCREENSHOT (OPTIONAL · JPG, PNG, WEBP, PDF · MAX 10 MB)", 'الإيصال أو لقطة الشاشة (اختياري · JPG أو PNG أو WebP أو PDF · حتى 10 ميغابايت)') ?></label>
                             <input type="file" id="proof_file" name="proof_file" accept="image/jpeg,image/png,image/webp,application/pdf">
                         </div>
                     </div>
 
                     <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 10px;">
-                        <button type="submit" id="order-submit" class="btn btn-gold btn-lg"><?= $t("Valider ma commande", "Submit my order") ?></button>
-                        <small id="order-hint" aria-live="polite"><?= $t("Le bouton WhatsApp apparaîtra après l’enregistrement de votre commande.", "WhatsApp will be available once the order is saved.") ?></small>
+                        <button type="submit" id="order-submit" class="btn btn-gold btn-lg"><?= $t("Valider ma commande", "Submit my order", 'تأكيد طلبي') ?></button>
+                        <small id="order-hint" aria-live="polite"><?= $t("Le bouton WhatsApp apparaîtra après l’enregistrement de votre commande.", "WhatsApp will be available once the order is saved.", 'سيظهر زر واتساب بعد تسجيل طلبك.') ?></small>
                     </div>
                 </form>
             </div>
@@ -1415,7 +1419,7 @@ if ($isClientLogged) {
                     <div class="card-header">
                         <div class="card-title">
                             <span>📜</span>
-                            <span><?= $t("Historique de mes Demandes d'Activation", "My activation requests") ?></span>
+                            <span><?= $t("Historique de mes Demandes d'Activation", "My activation requests", 'سجل طلبات التفعيل') ?></span>
                         </div>
                     </div>
 
@@ -1423,21 +1427,21 @@ if ($isClientLogged) {
                         <table>
                             <thead>
                                 <tr>
-                                    <th><?= $t("N° Commande", "Order number") ?></th>
-                                    <th>Date</th>
-                                    <th><?= $t("Formule", "Plan") ?></th>
-                                    <th><?= $t("Montant", "Amount") ?></th>
-                                    <th><?= $t("Paiement", "Payment") ?></th>
-                                    <th><?= $t("Statut", "Status") ?></th>
+                                    <th><?= $t("N° Commande", "Order number", 'رقم الطلب') ?></th>
+                                    <th><?= $lang === 'ar' ? 'التاريخ' : 'Date' ?></th>
+                                    <th><?= $t("Formule", "Plan", 'الباقة') ?></th>
+                                    <th><?= $t("Montant", "Amount", 'المبلغ') ?></th>
+                                    <th><?= $t("Paiement", "Payment", 'الدفع') ?></th>
+                                    <th><?= $t("Statut", "Status", 'الحالة') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($clientOrders as $ord): ?>
                                     <tr>
                                         <td><strong>#<?= (int)$ord['id'] ?></strong></td>
-                                        <td style="color: var(--text-secondary);"><?= htmlspecialchars(substr($ord['created_at'], 0, 16)) ?></td>
+                                        <td style="color: var(--text-secondary);"><bdi dir="ltr"><?= htmlspecialchars(substr($ord['created_at'], 0, 16)) ?></bdi></td>
                                         <td>
-                                            <strong><?= $ord['plan'] === 'sub_lifetime' ? $t('⭐ Lifetime (À Vie)', '⭐ Lifetime') : $t('1 An', '1 year') ?></strong>
+                                            <strong><?= $ord['plan'] === 'sub_lifetime' ? $t('⭐ Lifetime (À Vie)', '⭐ Lifetime', '⭐ مدى الحياة') : $t('1 An', '1 year', 'سنة واحدة') ?></strong>
                                         </td>
                                         <td style="color: #fbbf24; font-weight: 700;"><?= htmlspecialchars((string)$ord['amount_dh']) ?> DH</td>
                                         <td>
@@ -1447,11 +1451,11 @@ if ($isClientLogged) {
                                         </td>
                                         <td>
                                             <?php if ($ord['status'] === 'approved'): ?>
-                                                <span class="status-badge badge-active">✅ <?= $t("Validé &amp; Activé", "Approved &amp; active") ?></span>
+                                                <span class="status-badge badge-active">✅ <?= $t("Validé &amp; Activé", "Approved &amp; active", 'تم التحقق والتفعيل') ?></span>
                                             <?php elseif ($ord['status'] === 'rejected'): ?>
-                                                <span class="status-badge badge-expired">❌ <?= $t("Rejeté", "Rejected") ?></span>
+                                                <span class="status-badge badge-expired">❌ <?= $t("Rejeté", "Rejected", 'مرفوض') ?></span>
                                             <?php else: ?>
-                                                <span class="status-badge badge-trial">⏳ <?= $t("En cours de validation", "Pending verification") ?></span>
+                                                <span class="status-badge badge-trial">⏳ <?= $t("En cours de validation", "Pending verification", 'بانتظار التحقق') ?></span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -1470,7 +1474,7 @@ if ($isClientLogged) {
     <footer class="portal-footer">
         <div style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div>
-                © <?= date('Y') ?> <strong>Dreamania Player</strong>. <?= $t("Tous droits réservés.", "All rights reserved.") ?>
+                © <?= date('Y') ?> <strong>Dreamania Player</strong>. <?= $t("Tous droits réservés.", "All rights reserved.", 'جميع الحقوق محفوظة.') ?>
             </div>
             <div>
                 <?php require __DIR__ . '/support-guide.php'; ?>
@@ -1521,7 +1525,7 @@ if ($isClientLogged) {
         // Copy Text Helper
         function copyText(text) {
             navigator.clipboard.writeText(text).then(() => {
-                alert('<?= $t("Copié dans le presse-papier", "Copied to clipboard") ?> : ' + text);
+                alert('<?= $t("Copié dans le presse-papier", "Copied to clipboard", 'تم النسخ') ?> : ' + text);
             }).catch(() => {
                 prompt('Copiez le texte :', text);
             });
@@ -1533,22 +1537,22 @@ if ($isClientLogged) {
             const submitOrder = document.getElementById('order-submit');
             const hint = document.getElementById('order-hint');
             function validateOrder() {
-                const digits = phone.value.trim().replace(/[ ().-]/g, '');
+                const digits = phone.value.trim().replace(/[٠-٩۰-۹]/g, n => String(n.charCodeAt(0) & 15)).replace(/[ ().-]/g, '');
                 const file = proof.files[0];
                 let issue = '';
-                if (!/^\p{L}[\p{L}\p{M}’'.-]*(?: +\p{L}[\p{L}\p{M}’'.-]*)+$/u.test(fullName.value.trim())) issue = '<?= $t("Indiquez votre prénom et votre nom.", "Enter your first and last name.") ?>';
-                else if (!/^\+?[0-9]{8,15}$/.test(digits) || !/[1-9]/.test(digits)) issue = '<?= $t("Vérifiez le numéro WhatsApp (8 à 15 chiffres).", "Check your WhatsApp number (8–15 digits).") ?>';
-                else if (!/^[\p{L}\p{N} ._\/#:-]+$/u.test(ref.value.trim()) || (ref.value.match(/[\p{L}\p{N}]/gu) || []).length < 3) issue = '<?= $t("Saisissez la référence indiquée sur le reçu (3 lettres ou chiffres minimum).", "Enter the transaction ID from your receipt (at least 3 letters or digits).") ?>';
-                else if (file && (file.size > 10485760 || !file.size || (file.type && !['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)))) issue = '<?= $t("Choisissez un JPG, PNG, WebP ou PDF de 10 Mo maximum.", "Choose a JPG, PNG, WebP or PDF up to 10 MB.") ?>';
+                if (!/^\p{L}[\p{L}\p{M}’'.-]*(?: +\p{L}[\p{L}\p{M}’'.-]*)+$/u.test(fullName.value.trim())) issue = '<?= $t("Indiquez votre prénom et votre nom.", "Enter your first and last name.", 'أدخل اسمك الشخصي والعائلي.') ?>';
+                else if (!/^\+?[0-9]{8,15}$/.test(digits) || !/[1-9]/.test(digits)) issue = '<?= $t("Vérifiez le numéro WhatsApp (8 à 15 chiffres).", "Check your WhatsApp number (8–15 digits).", 'تحقّق من رقم واتساب (من 8 إلى 15 رقمًا).') ?>';
+                else if (!/^[\p{L}\p{N} ._\/#:-]+$/u.test(ref.value.trim()) || (ref.value.match(/[\p{L}\p{N}]/gu) || []).length < 3) issue = '<?= $t("Saisissez la référence indiquée sur le reçu (3 lettres ou chiffres minimum).", "Enter the transaction ID from your receipt (at least 3 letters or digits).", 'أدخل مرجع المعاملة الظاهر على الإيصال (ثلاثة أحرف أو أرقام على الأقل).') ?>';
+                else if (file && (file.size > 10485760 || !file.size || (file.type && !['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)))) issue = '<?= $t("Choisissez un JPG, PNG, WebP ou PDF de 10 Mo maximum.", "Choose a JPG, PNG, WebP or PDF up to 10 MB.", 'اختر ملف JPG أو PNG أو WebP أو PDF بحجم لا يتجاوز 10 ميغابايت.') ?>';
                 submitOrder.disabled = !!issue;
-                hint.textContent = issue || '<?= $t("WhatsApp sera disponible après validation. Aucun message automatique.", "WhatsApp is optional after submission. No message is sent automatically.") ?>';
+                hint.textContent = issue || '<?= $t("WhatsApp sera disponible après validation. Aucun message automatique.", "WhatsApp is optional after submission. No message is sent automatically.", 'يمكنك استخدام واتساب بعد تسجيل الطلب. لن تُرسل أي رسالة تلقائيًا.') ?>';
             }
             checkout.addEventListener('input', validateOrder);
             checkout.addEventListener('change', validateOrder);
             window.addEventListener('pageshow', validateOrder);
             checkout.addEventListener('submit', () => {
                 submitOrder.disabled = true;
-                hint.textContent = '<?= $t("Enregistrement en cours…", "Saving your order…") ?>';
+                hint.textContent = '<?= $t("Enregistrement en cours…", "Saving your order…", 'جارٍ تسجيل طلبك…') ?>';
             });
             validateOrder();
         }

@@ -26,9 +26,11 @@ $c1y_eur = (int)($pricing['client_1y_eur'] ?? 5);
 $clife_dh = (int)($pricing['client_life_dh'] ?? 150);
 $clife_eur = (int)($pricing['client_life_eur'] ?? 15);
 $resellerPacks = $pricing['reseller_packs'] ?? [];
-$en = ($_GET['lang'] ?? 'en') !== 'fr';
-$lang = $en ? 'en' : 'fr';
-$t = static fn(string $fr, string $english): string => $en ? $english : $fr;
+require_once __DIR__ . '/public-language.php';
+$lang = publicLanguage($_GET['lang'] ?? 'en');
+$en = $lang === 'en';
+$dir = $lang === 'ar' ? 'rtl' : 'ltr';
+$t = publicTranslator($lang);
 $esc = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 if (rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '', '/') === '/privacy') {
 ?>
@@ -40,7 +42,7 @@ body{background:linear-gradient(145deg,#102957,#070e21 38%);color:#deebff;font:1
 a{color:#65eaff}h1,h2{color:white;line-height:1.16}h1{font-size:clamp(2rem,6vw,3.6rem)}h2{margin-top:2rem;font-size:1.35rem}
 section{border-top:1px solid #425575;margin-top:3rem}nav{display:flex;gap:1rem;flex-wrap:wrap}
 </style>
-<nav><a href="/">Dreamania Player</a><a href="#fr" lang="fr">Français</a><a href="/privacy-ko.html" lang="ko">한국어</a></nav>
+<nav><a href="/">Dreamania Player</a><a href="#ar" lang="ar">العربية</a><a href="#fr" lang="fr">Français</a><a href="/privacy-ko.html" lang="ko">한국어</a></nav>
 <main><h1>Privacy policy</h1>12 December 2026 · Dreamania Player · 18+
 <p>This policy covers the player and its activation and playlist portal. After the free trial, continued use requires paid activation.</p>
 <h2>Activation and playlists</h2>
@@ -59,25 +61,37 @@ section{border-top:1px solid #425575;margin-top:3rem}nav{display:flex;gap:1rem;f
 <p>Les administrateurs et, le cas échéant, votre revendeur gèrent les activations et listes. Notre hébergeur traite les données du service. Les justificatifs et messages envoyés servent à vérifier un paiement ou à répondre à vos demandes. Les services de paiement et de messagerie appliquent leurs propres politiques.</p>
 <h2>Conservation et demandes</h2>
 <p>Les données des appareils et listes sont conservées pour la gestion et l’assistance. L’expiration bloque l’accès sans effacer automatiquement les données. Certaines pièces de paiement peuvent être conservées pour des obligations comptables ou légales. Supprimez vos listes dans le <a href="/device">portail</a>. Pour demander accès, rectification ou suppression, contactez-nous ci-dessous. Une vérification de l’appareil peut être demandée. Ne communiquez aucun mot de passe ni identifiant de connexion.</p></section>
+<section id="ar" dir="rtl" lang="ar">
+<h1>سياسة الخصوصية</h1>12 ديسمبر 2026 · Dreamania Player · 18 سنة فما فوق
+<p>تشمل هذه السياسة المشغّل وبوابة تفعيل الأجهزة وإدارة قوائم التشغيل. بعد انتهاء الفترة التجريبية المجانية يلزم تفعيل مدفوع للاستمرار.</p>
+<h2>التفعيل وقوائم التشغيل</h2>
+<p>يتلقى الخادم معرّف الجهاز المعروض على شكل عنوان MAC، ونوع الجهاز وطرازه وإصدار التطبيق ومعلومات الاتصال، ومنها عنوان IP. نستخدم مفتاح الجهاز وتواريخ الاتصال وسجلات الترخيص للتعرّف إلى الجهاز وإدارة الوصول وحل المشكلات. نحفظ أسماء القوائم ومصادرها لإرسالها إلى جهازك. قد تحتوي الروابط على بيانات تسجيل الدخول.</p>
+<h2>المشاهدة ومقدّمو الخدمات</h2>
+<p>تُحفظ مواضع التشغيل والحلقات التي شاهدتها وتفضيلاتك على جهازك. يؤدي مسح بيانات التطبيق إلى حذف السجل المحلي. يتلقى مزوّد البث أو الصور عنوان IP وطلبك، وقد يكشف الطلب عن المحتوى الذي تشاهده. تسري سياسة الخصوصية الخاصة بالمزوّد.</p>
+<p>يدير مسؤولو الخدمة والموزّع عند الاقتضاء سجلات التفعيل والقوائم. يعالج مزوّد الاستضافة البيانات اللازمة للخدمة. نستخدم الإيصالات والرسائل للتحقّق من الدفع أو الرد على طلباتك. تخضع خدمات الدفع والمراسلة الخارجية لسياساتها الخاصة.</p>
+<h2>الاحتفاظ بالبيانات وطلباتك</h2>
+<p>نحتفظ بسجلات الأجهزة والقوائم للإدارة والدعم. انتهاء الترخيص يوقف الوصول دون حذف تلقائي للسجلات. قد نحتفظ بسجلات الدفع لأسباب محاسبية أو قانونية. يمكنك حذف قوائمك من <a href="/device.php?lang=ar">بوابة الجهاز</a>. لطلب الوصول إلى بياناتك أو تصحيحها أو حذفها، راسلنا عبر البريد أدناه. قد نطلب إثبات ملكية الجهاز. لا ترسل كلمات المرور أو بيانات دخول القوائم.</p>
+<a href="/?lang=ar">العودة إلى الصفحة الرئيسية</a>
+</section>
 <h2>Contact</h2>
 <a href="mailto:contact@lumineasy.com">contact@lumineasy.com</a>
 </main></html>
 <?php
 exit;
 }
-$canonical = $officialDomain . '/' . ($en ? '' : '?lang=fr');
-$title = $t('Dreamania Player – Lecteur IPTV pour Android TV et Fire TV', 'Dreamania Player – IPTV player for Android TV and Fire TV');
-$description = $t('Téléchargez Dreamania Player pour Android TV, Google TV et Fire TV. Gérez vos playlists M3U et Xtream, consultez le guide TV et activez votre licence.', 'Download Dreamania Player for Android TV, Google TV and Fire TV. Manage M3U and Xtream playlists, browse the TV guide and activate your license.');
+$canonical = $officialDomain . '/' . ($en ? '' : '?lang='.$lang);
+$title = $t('Dreamania Player – Lecteur IPTV pour Android TV et Fire TV', 'Dreamania Player – IPTV player for Android TV and Fire TV', 'Dreamania Player – مشغّل IPTV لأجهزة Android TV وFire TV');
+$description = $t('Téléchargez Dreamania Player pour Android TV, Google TV et Fire TV. Gérez vos playlists M3U et Xtream, consultez le guide TV et activez votre licence.', 'Download Dreamania Player for Android TV, Google TV and Fire TV. Manage M3U and Xtream playlists, browse the TV guide and activate your license.', 'نزّل Dreamania Player لأجهزة Android TV وGoogle TV وFire TV. أدر قوائم M3U وXtream وتصفّح دليل البرامج وفعّل ترخيصك.');
 $tiles = [
-    'live' => [$t('TV en direct','Live TV'), $t('Guide des programmes','Programme guide'), $t('Parcourez vos chaînes et consultez le guide des programmes.', 'Browse your channels and the programme guide.')],
-    'movies' => [$t('Films','Movies'), $t('À la demande','On demand'), $t('Explorez les films à la demande de votre playlist.', 'Explore on-demand movies from your playlist.')],
-    'series' => [$t('Séries','Series'), $t('Saisons et épisodes','Seasons and episodes'), $t('Retrouvez vos séries par saison et par épisode.', 'Browse series by season and episode.')],
-    'radio' => ['Radio', $t('Stations en direct','Live stations'), $t('Écoutez les stations de radio de votre liste.', 'Listen to radio stations from your playlist.')],
-    'catchup' => [$t('Replay','Catch-up'), $t('Programmes passés','Past programmes'), $t('Revoir un programme dépend des archives de votre fournisseur.', 'Catch-up depends on your provider’s archive.')]
+    'live' => [$t('TV en direct','Live TV', 'البث المباشر'), $t('Guide des programmes','Programme guide', 'دليل البرامج'), $t('Parcourez vos chaînes et consultez le guide des programmes.', 'Browse your channels and the programme guide.', 'تصفّح قنواتك واطّلع على دليل البرامج.')],
+    'movies' => [$t('Films','Movies', 'الأفلام'), $t('À la demande','On demand', 'حسب الطلب'), $t('Explorez les films à la demande de votre playlist.', 'Explore on-demand movies from your playlist.', 'استكشف الأفلام المتاحة حسب الطلب في قائمتك.')],
+    'series' => [$t('Séries','Series', 'المسلسلات'), $t('Saisons et épisodes','Seasons and episodes', 'المواسم والحلقات'), $t('Retrouvez vos séries par saison et par épisode.', 'Browse series by season and episode.', 'تصفّح المسلسلات حسب الموسم والحلقة.')],
+    'radio' => [$t('Radio','Radio','الراديو'), $t('Stations en direct','Live stations', 'محطات مباشرة'), $t('Écoutez les stations de radio de votre liste.', 'Listen to radio stations from your playlist.', 'استمع إلى محطات الراديو في قائمتك.')],
+    'catchup' => [$t('Replay','Catch-up', 'إعادة المشاهدة'), $t('Programmes passés','Past programmes', 'برامج سابقة'), $t('Revoir un programme dépend des archives de votre fournisseur.', 'Catch-up depends on your provider’s archive.', 'تعتمد إعادة المشاهدة على الأرشيف المتاح لدى مزوّد الخدمة.')]
 ];
 ?>
 <!doctype html>
-<html lang="<?= $lang ?>">
+<html lang="<?= $lang ?>" dir="<?= $dir ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -85,6 +99,7 @@ $tiles = [
 <meta name="description" content="<?= $description ?>">
 <meta name="theme-color" content="#050617">
 <link rel="canonical" href="<?= $canonical ?>">
+<link rel="alternate" hreflang="ar" href="<?= $officialDomain ?>/?lang=ar">
 <link rel="alternate" hreflang="fr" href="<?= $officialDomain ?>/?lang=fr">
 <link rel="alternate" hreflang="en" href="<?= $officialDomain ?>/">
 <link rel="alternate" hreflang="x-default" href="<?= $officialDomain ?>/">
@@ -196,43 +211,44 @@ figcaption{margin-top:20px}
 .hero small{display:inline-block;background:#060924dc;padding:3px 10px;border-radius:8px}
 }
 </style>
+<link rel="stylesheet" href="/assets/public-language.css">
 </head>
 <body>
 <header>
 <nav class="wrap">
 <a class="brand" href="<?= $canonical ?>"><img src="/assets/img/brand_full.png" width="980" height="370" alt="Dreamania Player"></a>
 <div class="row links">
-<a href="#screenshots"><?= $t('Aperçu','Preview') ?></a>
-<a href="#setup"><?= $t('Installation','Setup') ?></a>
-<a href="#pricing"><?= $t('Tarifs','Pricing') ?></a>
-<a href="#faq">FAQ</a>
+<a href="#screenshots"><?= $t('Aperçu','Preview', 'معاينة') ?></a>
+<a href="#setup"><?= $t('Installation','Setup', 'التثبيت') ?></a>
+<a href="#pricing"><?= $t('Tarifs','Pricing', 'الأسعار') ?></a>
+<a href="#faq"><?= $t('FAQ','FAQ','الأسئلة') ?></a>
 </div>
-<div class="row"><a href="<?= $en ? '/?lang=fr' : '/' ?>" lang="<?= $en ? 'fr':'en' ?>"><?= $en ? 'FR':'EN' ?></a>
-<a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device') ?></a></div>
+<div class="row"><?php languageLinks($lang); ?>
+<a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device', 'جهازي') ?></a></div>
 </nav>
 </header>
 <main>
 <section class="hero" id="features">
 <div class="wrap split">
 <div>
-<div class="eyebrow"><?= $t('Lecteur IPTV pour Android','IPTV player for Android') ?></div>
+<div class="eyebrow"><?= $t('Lecteur IPTV pour Android','IPTV player for Android', 'مشغّل IPTV لأجهزة أندرويد') ?></div>
 <h1>Dreamania<br><span>Player</span></h1>
-<p class="lead"><?= $t('Vos chaînes en direct, films et séries sur Android TV et Fire TV. Gérez vos playlists M3U et Xtream depuis votre téléphone.', 'Your live TV, films and series on Android TV and Fire TV. Manage M3U and Xtream playlists from your phone.') ?></p>
+<p class="lead"><?= $t('Vos chaînes en direct, films et séries sur Android TV et Fire TV. Gérez vos playlists M3U et Xtream depuis votre téléphone.', 'Your live TV, films and series on Android TV and Fire TV. Manage M3U and Xtream playlists from your phone.', 'شاهد قنواتك المباشرة وأفلامك ومسلسلاتك على Android TV وFire TV، وأدر قوائم M3U وXtream من هاتفك.') ?></p>
 <div class="actions">
-<a class="btn primary" href="/download"><span aria-hidden="true">↓</span><?= $t('Télécharger l’APK','Download APK') ?></a>
-<a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Gérer mes playlists','Manage playlists') ?> ↗</a>
+<a class="btn primary" href="/download"><span aria-hidden="true">↓</span><?= $t('Télécharger l’APK','Download APK', 'تنزيل ملف APK') ?></a>
+<a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Gérer mes playlists','Manage playlists', 'إدارة قوائم التشغيل') ?> ↗</a>
 </div>
-<small><?= $esc($appVersion) ?> · Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>" aria-label="<?= $t('Copier le code','Copy code') ?> <?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button></small>
+<small><?= $esc($appVersion) ?> · Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>" aria-label="<?= $t('Copier le code','Copy code', 'نسخ الرمز') ?> <?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button></small>
 </div>
-<figure id="screenshots" aria-label="<?= $t('Aperçu interactif du menu TV','Interactive TV menu preview') ?>">
+<figure id="screenshots" aria-label="<?= $t('Aperçu interactif du menu TV','Interactive TV menu preview', 'معاينة تفاعلية لقائمة التلفزيون') ?>">
 <div class="tv" lang="<?= $lang ?>">
-<div class="tv-head"><img src="/assets/img/brand_full.png" alt="Dreamania Player"><span>VIP</span><span>MAC · XX:XX:XX:XX:XX:XX</span><span><?= $t('Licence à vie','Lifetime license') ?></span><span><?= $t('Playlist · Démo','Playlist · Demo') ?></span></div>
+<div class="tv-head"><img src="/assets/img/brand_full.png" alt="Dreamania Player"><span>VIP</span><span>MAC · XX:XX:XX:XX:XX:XX</span><span><?= $t('Licence à vie','Lifetime license', 'ترخيص مدى الحياة') ?></span><span><?= $t('Playlist · Démo','Playlist · Demo', 'قائمة تجريبية') ?></span></div>
 <div class="tiles">
 <?php foreach ($tiles as $key=>[$label,$subtitle,$detail]): ?>
 <button style="--photo:url('/assets/img/card_photo_<?= $key ?>.jpg?v=14')" data-detail="<?= $esc($detail) ?>" aria-pressed="<?= $key==='live'?'true':'false' ?>"><strong><?= $label ?></strong><span><?= $subtitle ?></span></button>
 <?php endforeach; ?>
 </div>
-<div class="tv-nav"><span><?= $t('Recherche','Search') ?></span><span><?= $t('Matchs','Matches') ?></span><span>Playlists</span><span><?= $t('Actualiser','Refresh') ?></span><span><?= $t('Réglages','Settings') ?></span></div>
+<div class="tv-nav"><span><?= $t('Recherche','Search', 'بحث') ?></span><span><?= $t('Matchs','Matches', 'مباريات') ?></span><span><?= $t('Playlists','Playlists','القوائم') ?></span><span><?= $t('Actualiser','Refresh', 'تحديث') ?></span><span><?= $t('Réglages','Settings', 'الإعدادات') ?></span></div>
 <div class="tv-version">Dreamania Player <?= $esc($appVersion) ?></div>
 </div>
 <figcaption aria-live="polite"><?= $tiles['live'][2] ?></figcaption>
@@ -240,60 +256,60 @@ figcaption{margin-top:20px}
 </div>
 </section>
 <div class="wrap grid shortcuts">
-<a class="shortcut" href="/device.php?lang=<?= $lang ?>"><strong><?= $t('Mes playlists','My playlists') ?><b>↗</b></strong><span><?= $t('Ajouter ou modifier une liste M3U ou Xtream','Add or edit an M3U or Xtream playlist') ?></span></a>
-<a class="shortcut" href="#pricing"><strong><?= $t('Activer mon appareil','Activate my device') ?><b>↓</b></strong><span><?= $t('Choisir une licence annuelle ou à vie','Choose a yearly or lifetime license') ?></span></a>
-<a class="shortcut" href="#setup"><strong><?= $t('Guide d’installation','Installation guide') ?><b>↓</b></strong><span><?= $t('Installer le lecteur avec Downloader','Install the player with Downloader') ?></span></a>
+<a class="shortcut" href="/device.php?lang=<?= $lang ?>"><strong><?= $t('Mes playlists','My playlists', 'قوائم التشغيل') ?><b>↗</b></strong><span><?= $t('Ajouter ou modifier une liste M3U ou Xtream','Add or edit an M3U or Xtream playlist', 'أضف قائمة M3U أو Xtream أو عدّلها') ?></span></a>
+<a class="shortcut" href="#pricing"><strong><?= $t('Activer mon appareil','Activate my device', 'تفعيل جهازي') ?><b>↓</b></strong><span><?= $t('Choisir une licence annuelle ou à vie','Choose a yearly or lifetime license', 'اختر ترخيصًا سنويًا أو مدى الحياة') ?></span></a>
+<a class="shortcut" href="#setup"><strong><?= $t('Guide d’installation','Installation guide', 'دليل التثبيت') ?><b>↓</b></strong><span><?= $t('Installer le lecteur avec Downloader','Install the player with Downloader', 'ثبّت المشغّل باستخدام Downloader') ?></span></a>
 </div>
 <div class="strip" id="broadcast-hub"><div class="wrap"><strong>Android TV</strong><strong>Google TV</strong><strong>Fire TV Stick</strong><strong>NVIDIA SHIELD</strong></div></div>
 <section class="wrap" id="setup">
-<div class="eyebrow">Installation</div>
-<h2><?= $t('De l’installation à la première lecture','From installation to playback') ?></h2>
+<div class="eyebrow"><?= $t('Installation','Installation','التثبيت') ?></div>
+<h2><?= $t('De l’installation à la première lecture','From installation to playback', 'من التثبيت إلى المشاهدة') ?></h2>
 <div class="grid">
-<article><h3>1. <?= $t('Installez le lecteur','Install the player') ?></h3><p><?= $t('Dans Downloader sur votre TV, saisissez le code','In Downloader on your TV, enter code') ?> <strong><?= $esc($downloaderCode) ?></strong> <?= $t('puis ouvrez le fichier APK.','and open the APK file.') ?></p><a href="/download"><?= $t('Téléchargement direct','Direct download') ?></a></article>
-<article><h3>2. <?= $t('Associez votre TV','Pair your TV') ?></h3><p><?= $t('Ouvrez Dreamania Player. Dans le portail, saisissez l’adresse MAC et la clé affichées par le lecteur.', 'Open Dreamania Player. Enter the MAC address and device key shown on your TV in the portal.') ?></p><a href="/device.php?lang=<?= $lang ?>"><?= $t('Ouvrir le portail','Open device portal') ?></a></article>
-<article><h3>3. <?= $t('Ajoutez votre playlist','Add your playlist') ?></h3><p><?= $t('Collez votre lien M3U ou renseignez vos identifiants Xtream. Enregistrez, puis sélectionnez Actualiser sur votre TV.', 'Paste your M3U link or enter your Xtream credentials. Save and refresh the player on your TV.') ?></p></article>
+<article><h3>1. <?= $t('Installez le lecteur','Install the player', 'ثبّت المشغّل') ?></h3><p><?= $t('Dans Downloader sur votre TV, saisissez le code','In Downloader on your TV, enter code', 'افتح تطبيق Downloader على التلفزيون وأدخل الرمز') ?> <strong><?= $esc($downloaderCode) ?></strong> <?= $t('puis ouvrez le fichier APK.','and open the APK file.', 'ثم افتح ملف APK.') ?></p><a href="/download"><?= $t('Téléchargement direct','Direct download', 'تنزيل مباشر') ?></a></article>
+<article><h3>2. <?= $t('Associez votre TV','Pair your TV', 'اربط التلفزيون') ?></h3><p><?= $t('Ouvrez Dreamania Player. Dans le portail, saisissez l’adresse MAC et la clé affichées par le lecteur.', 'Open Dreamania Player. Enter the MAC address and device key shown on your TV in the portal.', 'افتح Dreamania Player وأدخل في البوابة عنوان MAC ومفتاح الجهاز الظاهرين على التلفزيون.') ?></p><a href="/device.php?lang=<?= $lang ?>"><?= $t('Ouvrir le portail','Open device portal', 'فتح بوابة الجهاز') ?></a></article>
+<article><h3>3. <?= $t('Ajoutez votre playlist','Add your playlist', 'أضف قائمة التشغيل') ?></h3><p><?= $t('Collez votre lien M3U ou renseignez vos identifiants Xtream. Enregistrez, puis sélectionnez Actualiser sur votre TV.', 'Paste your M3U link or enter your Xtream credentials. Save and refresh the player on your TV.', 'ألصق رابط M3U أو أدخل بيانات Xtream، ثم احفظ التغييرات واختر «تحديث» على التلفزيون.') ?></p></article>
 </div></section>
 <section class="wrap" id="pricing">
-<div class="eyebrow"><?= $t('Tarifs','Pricing') ?></div>
-<h2><?= $t('Une licence par appareil','One license per device') ?></h2>
+<div class="eyebrow"><?= $t('Tarifs','Pricing', 'الأسعار') ?></div>
+<h2><?= $t('Une licence par appareil','One license per device', 'ترخيص واحد لكل جهاز') ?></h2>
 <div class="grid">
-<p><?= $t('La licence active le lecteur. Les chaînes, les films et les abonnements aux services de diffusion sont à fournir séparément.', 'The license activates the player. You provide your own channels, movies and streaming subscriptions.') ?></p>
-<?php foreach ([[$t('Un an','One year'), $c1y_dh, $c1y_eur],[$t('À vie','Lifetime'), $clife_dh, $clife_eur]] as [$plan,$dh,$eur]): ?>
+<p><?= $t('La licence active le lecteur. Les chaînes, les films et les abonnements aux services de diffusion sont à fournir séparément.', 'The license activates the player. You provide your own channels, movies and streaming subscriptions.', 'يُفعّل الترخيص المشغّل فقط. تحتاج إلى توفير قنواتك وأفلامك واشتراكات البث الخاصة بك.') ?></p>
+<?php foreach ([[$t('Un an','One year', 'سنة واحدة'), $c1y_dh, $c1y_eur],[$t('À vie','Lifetime', 'مدى الحياة'), $clife_dh, $clife_eur]] as [$plan,$dh,$eur]): ?>
 <article class="plan"><h3><?= $plan ?></h3><strong class="price"><?= $dh ?> DH / <?= $eur ?> €</strong>
-<button class="btn primary" data-plan="<?= $plan ?> · <?= $dh ?> DH / <?= $eur ?> €"><?= $t('Activer','Activate') ?> · <?= $plan ?></button></article>
+<button class="btn primary" data-plan="<?= $plan ?> · <?= $dh ?> DH / <?= $eur ?> €"><?= $t('Activer','Activate', 'تفعيل') ?> · <?= $plan ?></button></article>
 <?php endforeach; ?>
 </div>
-<details><summary><?= $t('Crédits revendeurs','Reseller credits') ?></summary>
+<details><summary><?= $t('Crédits revendeurs','Reseller credits', 'رصيد الموزّعين') ?></summary>
 <?php foreach ($resellerPacks as $key=>$pack): ?>
-<p><?= (int)($pack['credits']??$key) ?> <?= $t('crédits','credits') ?> · <?= (int)$pack['dh'] ?> DH / <?= (int)$pack['eur'] ?> €</p>
+<p><?= (int)($pack['credits']??$key) ?> <?= $t('crédits','credits', 'نقطة') ?> · <?= (int)$pack['dh'] ?> DH / <?= (int)$pack['eur'] ?> €</p>
 <?php endforeach; ?>
-<a href="/index.php?panel=1"><?= $t('Espace revendeur','Reseller portal') ?></a></details>
+<a href="/index.php?panel=1"><?= $t('Espace revendeur','Reseller portal', 'بوابة الموزّع') ?></a></details>
 </section>
 <section class="wrap" id="faq">
-<h2><?= $t('Questions fréquentes','Frequently asked questions') ?></h2>
+<h2><?= $t('Questions fréquentes','Frequently asked questions', 'الأسئلة الشائعة') ?></h2>
 <?php foreach ([
-    [$t('Quelles playlists sont compatibles ?', 'Which playlists work?'),$t('Vous pouvez importer un fichier M3U ou M3U8, utiliser une URL M3U ou connecter un compte Xtream.', 'Import an M3U or M3U8 file, use an M3U URL or connect an Xtream account.')],
-    [$t('Comment modifier une playlist ?', 'How do I change a playlist?'),$t('Connectez-vous à Mon appareil avec les informations de votre TV. Enregistrez vos changements puis actualisez le lecteur.', 'Sign in to My device with the details shown on your TV. Save your changes and refresh the player.')],
-    [$t('Où consulter mon échéance ?', 'Where can I see my expiry date?'),$t('La date de fin de licence apparaît sur l’accueil du lecteur et dans Mon appareil.', 'The expiry date appears on the player home screen and in My device.')]
+    [$t('Quelles playlists sont compatibles ?', 'Which playlists work?', 'ما قوائم التشغيل المدعومة؟'),$t('Vous pouvez importer un fichier M3U ou M3U8, utiliser une URL M3U ou connecter un compte Xtream.', 'Import an M3U or M3U8 file, use an M3U URL or connect an Xtream account.', 'يمكنك رفع ملف M3U أو M3U8، أو استخدام رابط M3U، أو ربط حساب Xtream.')],
+    [$t('Comment modifier une playlist ?', 'How do I change a playlist?', 'كيف أعدّل قائمة التشغيل؟'),$t('Connectez-vous à Mon appareil avec les informations de votre TV. Enregistrez vos changements puis actualisez le lecteur.', 'Sign in to My device with the details shown on your TV. Save your changes and refresh the player.', 'سجّل الدخول إلى «جهازي» بالبيانات الظاهرة على التلفزيون. احفظ التعديلات ثم حدّث المشغّل.')],
+    [$t('Où consulter mon échéance ?', 'Where can I see my expiry date?', 'أين أجد تاريخ انتهاء الترخيص؟'),$t('La date de fin de licence apparaît sur l’accueil du lecteur et dans Mon appareil.', 'The expiry date appears on the player home screen and in My device.', 'يظهر تاريخ انتهاء الترخيص في الشاشة الرئيسية للمشغّل وفي «جهازي».')]
 ] as [$question,$answer]): ?>
 <details><summary><?= $question ?></summary><p><?= $answer ?></p></details>
 <?php endforeach; ?>
 </section>
 </main>
 <footer><div class="wrap"><span>© <?= date('Y') ?> Dreamania Player</span>
-<a href="/privacy<?= $en ? '' : '#fr' ?>"><?= $t('Confidentialité','Privacy') ?></a>
-<a href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device') ?></a>
-<a href="/index.php?panel=1"><?= $t('Administration et revendeurs','Admin and resellers') ?></a>
+<a href="/privacy<?= $en ? '' : '?lang='.$lang.'#'.$lang ?>"><?= $t('Confidentialité','Privacy', 'الخصوصية') ?></a>
+<a href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device', 'جهازي') ?></a>
+<a href="/index.php?panel=1"><?= $t('Administration et revendeurs','Admin and resellers', 'الإدارة والموزّعون') ?></a>
 <?php require __DIR__ . '/support-guide.php'; ?>
 </div></footer>
 <dialog id="payment" aria-labelledby="plan">
-<form method="dialog"><button style="float:right"><?= $t('Fermer','Close') ?> ×</button></form>
+<form method="dialog"><button style="float:inline-end"><?= $t('Fermer','Close', 'إغلاق') ?> ×</button></form>
 <h3 id="plan"></h3>
-<p><?= $t('Virement bancaire','Bank transfer') ?> · <?= $esc($paymentConfig['rib_bank_name'] ?? $paymentConfig['rib_bank'] ?? '') ?><br><?= $esc($paymentConfig['rib_account_name'] ?? '') ?><br>
+<p><?= $t('Virement bancaire','Bank transfer', 'تحويل بنكي') ?> · <?= $esc($paymentConfig['rib_bank_name'] ?? $paymentConfig['rib_bank'] ?? '') ?><br><?= $esc($paymentConfig['rib_account_name'] ?? '') ?><br>
 <button class="copy" data-copy="<?= $esc($paymentConfig['rib_number']??'') ?>"><?= $esc($paymentConfig['rib_number']??'') ?> ⧉</button></p>
 <p>PayPal <button class="copy" data-copy="<?= $esc($paymentConfig['paypal_email']??'') ?>"><?= $esc($paymentConfig['paypal_email']??'') ?> ⧉</button></p>
 <?php if (str_starts_with($paymentConfig['paypal_me_link']??'', 'https://')): ?><a class="accent" href="<?= $esc($paymentConfig['paypal_me_link']) ?>">PayPal.me ↗</a><?php endif; ?>
-<p><a class="btn primary" href="/device.php?lang=<?= $lang ?>"><?= $t('Valider ma commande','Submit my order') ?></a></p>
+<p><a class="btn primary" href="/device.php?lang=<?= $lang ?>"><?= $t('Valider ma commande','Submit my order', 'تأكيد طلبي') ?></a></p>
 </dialog>
 <script>
 const choices = [...document.querySelectorAll('[data-detail]')];
@@ -309,7 +325,7 @@ choices.forEach((button, index) => {
     button.onkeydown = event => {
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault();
-        const offset = event.key === 'ArrowRight' ? 1 : -1;
+        const offset = (event.key === 'ArrowRight' ? 1 : -1) * (document.documentElement.dir === 'rtl' ? -1 : 1);
         const next = choices[(index + offset + choices.length) % choices.length];
         next.focus();
         next.click();
@@ -324,7 +340,7 @@ document.querySelectorAll('[data-copy]').forEach(button => button.onclick = asyn
         await navigator.clipboard.writeText(button.dataset.copy);
         button.textContent = button.dataset.copy + ' ✓';
     } catch {
-        window.prompt('<?= $t('Copier','Copy') ?>', button.dataset.copy);
+        window.prompt('<?= $t('Copier','Copy', 'نسخ') ?>', button.dataset.copy);
     }
 });
 </script>

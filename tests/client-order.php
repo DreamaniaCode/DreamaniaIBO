@@ -6,6 +6,16 @@ $valid = ['plan'=>'sub_1y', 'payment_method'=>'paypal', 'customer_name'=>'أمل
 if (clientOrderFields($valid)['customer_phone'] !== '+212612345678' || saveClientProof(null) !== null) {
     throw new RuntimeException('Invalid normalization or optional proof handling');
 }
+if (publicLanguage('unknown') !== 'en' || publicLanguage('ar') !== 'ar'
+    || clientOrderFields(['customer_phone'=>'+٢١٢ ٦١٢٣٤٥٦٧٨'] + $valid, 'ar')['customer_phone'] !== '+212612345678') {
+    throw new RuntimeException('Incorrect language fallback or Arabic digit handling');
+}
+try {
+    clientOrderFields(['transaction_ref'=>''] + $valid, 'ar');
+    throw new RuntimeException('Accepted an empty transaction reference');
+} catch (InvalidArgumentException $e) {
+    if (!str_contains($e->getMessage(), 'مرجع')) throw new RuntimeException('Expected Arabic validation message');
+}
 foreach (['customer_name'=>'Amal', 'customer_phone'=>'123', 'transaction_ref'=>'  ',
           'payment_method'=>'unknown', 'plan'=>'toggle_status'] as $field=>$value) {
     try {
