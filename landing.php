@@ -14,7 +14,6 @@ $paymentConfig = method_exists('DB', 'getPaymentConfig') ? DB::getPaymentConfig(
     'rib_account_name' => DB::getSetting('rib_account_name', 'DREAMANIA MEDIA'),
     'rib_number'       => DB::getSetting('rib_number', '230 780 4567890123456789 12'),
     'rib_swift'        => DB::getSetting('rib_swift', 'CIHMMAMC'),
-    'whatsapp_number'  => DB::getSetting('whatsapp_number', '+212600000000'),
 ];
 $downloaderCode = $pricing['downloader_code'] ?? '7454701';
 $rawVersion = DB::getSetting('app_version', '1.2.8');
@@ -27,11 +26,10 @@ $c1y_eur = (int)($pricing['client_1y_eur'] ?? 5);
 $clife_dh = (int)($pricing['client_life_dh'] ?? 150);
 $clife_eur = (int)($pricing['client_life_eur'] ?? 15);
 $resellerPacks = $pricing['reseller_packs'] ?? [];
-$en = ($_GET['lang'] ?? '') === 'en';
+$en = ($_GET['lang'] ?? 'en') !== 'fr';
 $lang = $en ? 'en' : 'fr';
 $t = static fn(string $fr, string $english): string => $en ? $english : $fr;
 $esc = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$phone = preg_replace('/\D/', '', $paymentConfig['whatsapp_number'] ?? '');
 if (rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '', '/') === '/privacy') {
 ?>
 <!doctype html>
@@ -63,20 +61,19 @@ section{border-top:1px solid #425575;margin-top:3rem}nav{display:flex;gap:1rem;f
 <p>Les données des appareils et listes sont conservées pour la gestion et l’assistance. L’expiration bloque l’accès sans effacer automatiquement les données. Certaines pièces de paiement peuvent être conservées pour des obligations comptables ou légales. Supprimez vos listes dans le <a href="/device">portail</a>. Pour demander accès, rectification ou suppression, contactez-nous ci-dessous. Une vérification de l’appareil peut être demandée. Ne communiquez aucun mot de passe ni identifiant de connexion.</p></section>
 <h2>Contact</h2>
 <a href="mailto:contact@lumineasy.com">contact@lumineasy.com</a>
-<?php if ($phone): ?> · <a href="https://wa.me/<?= $phone ?>">WhatsApp</a><?php endif; ?>
 </main></html>
 <?php
 exit;
 }
-$canonical = $officialDomain . '/' . ($en ? '?lang=en' : '');
+$canonical = $officialDomain . '/' . ($en ? '' : '?lang=fr');
 $title = $t('Dreamania Player – Lecteur IPTV pour Android TV et Fire TV', 'Dreamania Player – IPTV player for Android TV and Fire TV');
 $description = $t('Téléchargez Dreamania Player pour Android TV, Google TV et Fire TV. Gérez vos playlists M3U et Xtream, consultez le guide TV et activez votre licence.', 'Download Dreamania Player for Android TV, Google TV and Fire TV. Manage M3U and Xtream playlists, browse the TV guide and activate your license.');
 $tiles = [
-    'live' => ['TV en direct', 'Guide des programmes', $t('Parcourez vos chaînes et consultez le guide des programmes.', 'Browse your channels and the programme guide.')],
-    'movies' => ['Films', 'À la demande', $t('Explorez les films à la demande de votre playlist.', 'Explore on-demand movies from your playlist.')],
-    'series' => ['Séries', 'Saisons et épisodes', $t('Retrouvez vos séries par saison et par épisode.', 'Browse series by season and episode.')],
-    'radio' => ['Radio', 'Stations en direct', $t('Écoutez les stations de radio de votre liste.', 'Listen to radio stations from your playlist.')],
-    'catchup' => ['Replay', 'Programmes passés', $t('Revoir un programme dépend des archives de votre fournisseur.', 'Catch-up depends on your provider’s archive.')]
+    'live' => [$t('TV en direct','Live TV'), $t('Guide des programmes','Programme guide'), $t('Parcourez vos chaînes et consultez le guide des programmes.', 'Browse your channels and the programme guide.')],
+    'movies' => [$t('Films','Movies'), $t('À la demande','On demand'), $t('Explorez les films à la demande de votre playlist.', 'Explore on-demand movies from your playlist.')],
+    'series' => [$t('Séries','Series'), $t('Saisons et épisodes','Seasons and episodes'), $t('Retrouvez vos séries par saison et par épisode.', 'Browse series by season and episode.')],
+    'radio' => ['Radio', $t('Stations en direct','Live stations'), $t('Écoutez les stations de radio de votre liste.', 'Listen to radio stations from your playlist.')],
+    'catchup' => [$t('Replay','Catch-up'), $t('Programmes passés','Past programmes'), $t('Revoir un programme dépend des archives de votre fournisseur.', 'Catch-up depends on your provider’s archive.')]
 ];
 ?>
 <!doctype html>
@@ -88,8 +85,9 @@ $tiles = [
 <meta name="description" content="<?= $description ?>">
 <meta name="theme-color" content="#050617">
 <link rel="canonical" href="<?= $canonical ?>">
-<link rel="alternate" hreflang="fr" href="<?= $officialDomain ?>/">
-<link rel="alternate" hreflang="en" href="<?= $officialDomain ?>/?lang=en">
+<link rel="alternate" hreflang="fr" href="<?= $officialDomain ?>/?lang=fr">
+<link rel="alternate" hreflang="en" href="<?= $officialDomain ?>/">
+<link rel="alternate" hreflang="x-default" href="<?= $officialDomain ?>/">
 <link rel="icon" href="/assets/img/icon.png">
 <meta property="og:title" content="<?= $title ?>">
 <meta property="og:description" content="<?= $description ?>">
@@ -209,8 +207,8 @@ figcaption{margin-top:20px}
 <a href="#pricing"><?= $t('Tarifs','Pricing') ?></a>
 <a href="#faq">FAQ</a>
 </div>
-<div class="row"><a href="<?= $en ? '/' : '/?lang=en' ?>" lang="<?= $en ? 'fr':'en' ?>"><?= $en ? 'FR':'EN' ?></a>
-<a class="btn" href="/device.php"><?= $t('Mon appareil','My device') ?></a></div>
+<div class="row"><a href="<?= $en ? '/?lang=fr' : '/' ?>" lang="<?= $en ? 'fr':'en' ?>"><?= $en ? 'FR':'EN' ?></a>
+<a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device') ?></a></div>
 </nav>
 </header>
 <main>
@@ -222,19 +220,19 @@ figcaption{margin-top:20px}
 <p class="lead"><?= $t('Vos chaînes en direct, films et séries sur Android TV et Fire TV. Gérez vos playlists M3U et Xtream depuis votre téléphone.', 'Your live TV, films and series on Android TV and Fire TV. Manage M3U and Xtream playlists from your phone.') ?></p>
 <div class="actions">
 <a class="btn primary" href="/download"><span aria-hidden="true">↓</span><?= $t('Télécharger l’APK','Download APK') ?></a>
-<a class="btn" href="/device.php"><?= $t('Gérer mes playlists','Manage playlists') ?> ↗</a>
+<a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Gérer mes playlists','Manage playlists') ?> ↗</a>
 </div>
 <small><?= $esc($appVersion) ?> · Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>" aria-label="<?= $t('Copier le code','Copy code') ?> <?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button></small>
 </div>
 <figure id="screenshots" aria-label="<?= $t('Aperçu interactif du menu TV','Interactive TV menu preview') ?>">
-<div class="tv" lang="fr">
-<div class="tv-head"><img src="/assets/img/brand_full.png" alt="Dreamania Player"><span>VIP</span><span>MAC · XX:XX:XX:XX:XX:XX</span><span>Licence à vie</span><span>Playlist · Démo</span></div>
+<div class="tv" lang="<?= $lang ?>">
+<div class="tv-head"><img src="/assets/img/brand_full.png" alt="Dreamania Player"><span>VIP</span><span>MAC · XX:XX:XX:XX:XX:XX</span><span><?= $t('Licence à vie','Lifetime license') ?></span><span><?= $t('Playlist · Démo','Playlist · Demo') ?></span></div>
 <div class="tiles">
 <?php foreach ($tiles as $key=>[$label,$subtitle,$detail]): ?>
 <button style="--photo:url('/assets/img/card_photo_<?= $key ?>.jpg?v=14')" data-detail="<?= $esc($detail) ?>" aria-pressed="<?= $key==='live'?'true':'false' ?>"><strong><?= $label ?></strong><span><?= $subtitle ?></span></button>
 <?php endforeach; ?>
 </div>
-<div class="tv-nav"><span>Recherche</span><span>Matchs</span><span>Playlists</span><span>Actualiser</span><span>Réglages</span></div>
+<div class="tv-nav"><span><?= $t('Recherche','Search') ?></span><span><?= $t('Matchs','Matches') ?></span><span>Playlists</span><span><?= $t('Actualiser','Refresh') ?></span><span><?= $t('Réglages','Settings') ?></span></div>
 <div class="tv-version">Dreamania Player <?= $esc($appVersion) ?></div>
 </div>
 <figcaption aria-live="polite"><?= $tiles['live'][2] ?></figcaption>
@@ -242,7 +240,7 @@ figcaption{margin-top:20px}
 </div>
 </section>
 <div class="wrap grid shortcuts">
-<a class="shortcut" href="/device.php"><strong><?= $t('Mes playlists','My playlists') ?><b>↗</b></strong><span><?= $t('Ajouter ou modifier une liste M3U ou Xtream','Add or edit an M3U or Xtream playlist') ?></span></a>
+<a class="shortcut" href="/device.php?lang=<?= $lang ?>"><strong><?= $t('Mes playlists','My playlists') ?><b>↗</b></strong><span><?= $t('Ajouter ou modifier une liste M3U ou Xtream','Add or edit an M3U or Xtream playlist') ?></span></a>
 <a class="shortcut" href="#pricing"><strong><?= $t('Activer mon appareil','Activate my device') ?><b>↓</b></strong><span><?= $t('Choisir une licence annuelle ou à vie','Choose a yearly or lifetime license') ?></span></a>
 <a class="shortcut" href="#setup"><strong><?= $t('Guide d’installation','Installation guide') ?><b>↓</b></strong><span><?= $t('Installer le lecteur avec Downloader','Install the player with Downloader') ?></span></a>
 </div>
@@ -252,7 +250,7 @@ figcaption{margin-top:20px}
 <h2><?= $t('De l’installation à la première lecture','From installation to playback') ?></h2>
 <div class="grid">
 <article><h3>1. <?= $t('Installez le lecteur','Install the player') ?></h3><p><?= $t('Dans Downloader sur votre TV, saisissez le code','In Downloader on your TV, enter code') ?> <strong><?= $esc($downloaderCode) ?></strong> <?= $t('puis ouvrez le fichier APK.','and open the APK file.') ?></p><a href="/download"><?= $t('Téléchargement direct','Direct download') ?></a></article>
-<article><h3>2. <?= $t('Associez votre TV','Pair your TV') ?></h3><p><?= $t('Ouvrez Dreamania Player. Dans le portail, saisissez l’adresse MAC et la clé affichées par le lecteur.', 'Open Dreamania Player. Enter the MAC address and device key shown on your TV in the portal.') ?></p><a href="/device.php"><?= $t('Ouvrir le portail','Open device portal') ?></a></article>
+<article><h3>2. <?= $t('Associez votre TV','Pair your TV') ?></h3><p><?= $t('Ouvrez Dreamania Player. Dans le portail, saisissez l’adresse MAC et la clé affichées par le lecteur.', 'Open Dreamania Player. Enter the MAC address and device key shown on your TV in the portal.') ?></p><a href="/device.php?lang=<?= $lang ?>"><?= $t('Ouvrir le portail','Open device portal') ?></a></article>
 <article><h3>3. <?= $t('Ajoutez votre playlist','Add your playlist') ?></h3><p><?= $t('Collez votre lien M3U ou renseignez vos identifiants Xtream. Enregistrez, puis sélectionnez Actualiser sur votre TV.', 'Paste your M3U link or enter your Xtream credentials. Save and refresh the player on your TV.') ?></p></article>
 </div></section>
 <section class="wrap" id="pricing">
@@ -284,9 +282,9 @@ figcaption{margin-top:20px}
 </main>
 <footer><div class="wrap"><span>© <?= date('Y') ?> Dreamania Player</span>
 <a href="/privacy<?= $en ? '' : '#fr' ?>"><?= $t('Confidentialité','Privacy') ?></a>
-<a href="/device.php"><?= $t('Mon appareil','My device') ?></a>
+<a href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device') ?></a>
 <a href="/index.php?panel=1"><?= $t('Administration et revendeurs','Admin and resellers') ?></a>
-<?php if ($phone): ?><a href="https://wa.me/<?= $phone ?>">Support WhatsApp</a><?php endif; ?>
+<?php require __DIR__ . '/support-guide.php'; ?>
 </div></footer>
 <dialog id="payment" aria-labelledby="plan">
 <form method="dialog"><button style="float:right"><?= $t('Fermer','Close') ?> ×</button></form>
@@ -295,8 +293,7 @@ figcaption{margin-top:20px}
 <button class="copy" data-copy="<?= $esc($paymentConfig['rib_number']??'') ?>"><?= $esc($paymentConfig['rib_number']??'') ?> ⧉</button></p>
 <p>PayPal <button class="copy" data-copy="<?= $esc($paymentConfig['paypal_email']??'') ?>"><?= $esc($paymentConfig['paypal_email']??'') ?> ⧉</button></p>
 <?php if (str_starts_with($paymentConfig['paypal_me_link']??'', 'https://')): ?><a class="accent" href="<?= $esc($paymentConfig['paypal_me_link']) ?>">PayPal.me ↗</a><?php endif; ?>
-<p><a class="btn primary" href="/device.php"><?= $t('Envoyer le justificatif','Submit payment proof') ?></a></p>
-<?php if ($phone): ?><a id="support" href="https://wa.me/<?= $phone ?>">WhatsApp ↗</a><?php endif; ?>
+<p><a class="btn primary" href="/device.php?lang=<?= $lang ?>"><?= $t('Valider ma commande','Submit my order') ?></a></p>
 </dialog>
 <script>
 const choices = [...document.querySelectorAll('[data-detail]')];
@@ -320,8 +317,6 @@ choices.forEach((button, index) => {
 });
 document.querySelectorAll('[data-plan]').forEach(button => button.onclick = () => {
     document.getElementById('plan').textContent = button.dataset.plan;
-    const support = document.getElementById('support');
-    if (support) support.href = 'https://wa.me/<?= $phone ?>?text=' + encodeURIComponent('Dreamania Player · ' + button.dataset.plan);
     document.getElementById('payment').showModal();
 });
 document.querySelectorAll('[data-copy]').forEach(button => button.onclick = async () => {
