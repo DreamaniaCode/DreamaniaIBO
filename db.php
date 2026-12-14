@@ -179,6 +179,11 @@ class DB {
         $pdo->exec("CREATE INDEX IF NOT EXISTS used_lines_mac_id ON used_lines(mac_address, id)");
 
         // Orders & Payments table (Client activations & Reseller credits)
+        $pdo->exec("CREATE TABLE IF NOT EXISTS activation_events (
+            id {$autoId}, kind VARCHAR(20) NOT NULL, mac_address VARCHAR(50),
+            plan VARCHAR(50), order_id INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )");
+
         $pdo->exec("CREATE TABLE IF NOT EXISTS orders (
             id {$autoId},
             order_type VARCHAR(50) NOT NULL,
@@ -713,7 +718,15 @@ class DB {
             $params[] = $platform;
         }
 
-        if ($search !== '') {
+        if ($search !== '' && !empty($opts['mac_only'])) {
+            $mac = strtolower(str_replace([':', '-', ' ', '.'], '', $search));
+            if (preg_match('/^[a-f0-9]{1,12}$/', $mac)) {
+                $where[] = "LOWER(REPLACE(d.mac_address, ':', '')) LIKE ?";
+                $params[] = '%' . $mac . '%';
+            } else {
+                $where[] = '1=0';
+            }
+        } elseif ($search !== '') {
             $like = '%' . $search . '%';
             $cleanLike = '%' . str_replace([':', '-', ' '], '', $search) . '%';
             $where[] = "(
@@ -974,6 +987,10 @@ class DB {
     }
 
     public static function activateSubscription(int $deviceId, string $type, ?int $resellerId = null): array {
+        return self::atomic(fn() => self::runActivateSubscription($deviceId, $type, $resellerId));
+    }
+
+    private static function runActivateSubscription(int $deviceId, string $type, ?int $resellerId = null, ?int $orderId = null): array {
         $device = self::getDeviceById($deviceId);
         if (!$device) {
             return ['status' => false, 'message' => 'Device not found'];
@@ -1030,6 +1047,7 @@ class DB {
                     'status' => 'active',
                     'deleted_at' => null
                 ]);
+                self::logActivation('activated', $device['mac_address'], $type, $orderId);
                 return ['status' => true, 'message' => "1-Year subscription activated until {$newExpiry}"];
 
             case 'sub_lifetime':
@@ -1041,6 +1059,7 @@ class DB {
                     'status' => 'active',
                     'deleted_at' => null
                 ]);
+                self::logActivation('activated', $device['mac_address'], $type, $orderId);
                 return ['status' => true, 'message' => "Lifetime subscription activated!"];
 
             case 'toggle_status':
@@ -1459,13 +1478,47 @@ class DB {
 
     // --- Order & Activation Operations ---
 
+    private static function atomic(callable $action) {
+        $pdo = self::getConnection();
+        $pdo->beginTransaction();
+        try {
+            $result = $action();
+            if (is_array($result) && !$result['status']) {
+                $pdo->rollBack();
+            } else {
+                $pdo->commit();
+            }
+            return $result;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    private static function logActivation(string $kind, ?string $mac, string $plan, ?int $orderId): void {
+        self::getConnection()->prepare("INSERT INTO activation_events (kind, mac_address, plan, order_id) VALUES (?, ?, ?, ?)")
+            ->execute([$kind, $mac, $plan, $orderId]);
+    }
+
+    public static function activationFeed(): array {
+        $pdo = self::getConnection();
+        return [
+            'events' => $pdo->query("SELECT * FROM activation_events ORDER BY id DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC),
+            'pending' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'pending'")->fetchColumn()
+        ];
+    }
+
     public static function createOrder(array $data): int {
+        return self::atomic(fn() => self::runCreateOrder($data));
+    }
+
+    private static function runCreateOrder(array $data): int {
         $pdo = self::getConnection();
         $stmt = $pdo->prepare("INSERT INTO orders (
             order_type, mac_address, device_key, reseller_id, plan, amount_dh, credits,
             payment_method, customer_name, customer_email, customer_phone, transaction_ref,
             proof_file, status, admin_notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" . (self::$driver === 'pgsql' ? ' RETURNING id' : ''));
 
         $stmt->execute([
             $data['order_type'] ?? 'client',
@@ -1484,7 +1537,11 @@ class DB {
             $data['admin_notes'] ?? null
         ]);
 
-        return (int) $pdo->lastInsertId();
+        $id = (int)(self::$driver === 'pgsql' ? $stmt->fetchColumn() : $pdo->lastInsertId());
+        if (($data['order_type'] ?? 'client') === 'client') {
+            self::logActivation('requested', self::normalizeMac($data['mac_address'] ?? ''), $data['plan'] ?? 'sub_1y', $id);
+        }
+        return $id;
     }
 
     public static function getAllOrders(?string $type = null, ?string $status = null): array {
@@ -1539,15 +1596,17 @@ class DB {
     }
 
     public static function approveOrder(int $id, ?string $adminNotes = null): array {
-        $order = self::getOrderById($id);
-        if (!$order) {
-            return ['status' => false, 'message' => 'Order not found'];
-        }
-        if ($order['status'] === 'approved') {
-            return ['status' => false, 'message' => 'Order already approved'];
-        }
+        return self::atomic(fn() => self::runApproveOrder($id, $adminNotes));
+    }
 
+    private static function runApproveOrder(int $id, ?string $adminNotes = null): array {
         $pdo = self::getConnection();
+        $claim = $pdo->prepare("UPDATE orders SET status = 'approved', admin_notes = COALESCE(?, admin_notes), updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'");
+        $claim->execute([$adminNotes, $id]);
+        if ($claim->rowCount() !== 1) {
+            return ['status' => false, 'message' => 'Order missing or already processed'];
+        }
+        $order = self::getOrderById($id);
 
         if ($order['order_type'] === 'client') {
             if (empty($order['mac_address'])) {
@@ -1556,7 +1615,10 @@ class DB {
             $mac = self::normalizeMac($order['mac_address']);
             $device = self::getOrCreateDeviceManual($mac);
             $plan = $order['plan'] ?: 'sub_1y';
-            $actRes = self::activateSubscription($device['id'], $plan);
+            if (!in_array($plan, ['sub_1y', 'sub_lifetime'], true)) {
+                return ['status' => false, 'message' => 'Invalid plan'];
+            }
+            $actRes = self::runActivateSubscription($device['id'], $plan, null, $id);
             if (!$actRes['status']) {
                 return ['status' => false, 'message' => 'Failed to activate device: ' . $actRes['message']];
             }
@@ -1568,11 +1630,10 @@ class DB {
             }
             $up = $pdo->prepare("UPDATE resellers SET credits = credits + ? WHERE id = ?");
             $up->execute([$credits, $resellerId]);
+            if (!$up->rowCount()) return ['status' => false, 'message' => 'Reseller missing'];
+        } else {
+            return ['status' => false, 'message' => 'Invalid order type'];
         }
-
-        $notes = $adminNotes !== null ? $adminNotes : ($order['admin_notes'] ?? '');
-        $stmt = $pdo->prepare("UPDATE orders SET status = 'approved', admin_notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-        $stmt->execute([$notes, $id]);
 
         return ['status' => true, 'message' => 'Order approved and activated successfully'];
     }
@@ -1580,8 +1641,9 @@ class DB {
     public static function rejectOrder(int $id, ?string $adminNotes = null): bool {
         $pdo = self::getConnection();
         $notes = $adminNotes ?: 'Rejected by admin';
-        $stmt = $pdo->prepare("UPDATE orders SET status = 'rejected', admin_notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-        return $stmt->execute([$notes, $id]);
+        $stmt = $pdo->prepare("UPDATE orders SET status = 'rejected', admin_notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'");
+        $stmt->execute([$notes, $id]);
+        return $stmt->rowCount() === 1;
     }
 
     public static function addResellerCredits(int $resellerId, int $credits): bool {

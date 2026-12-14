@@ -94,7 +94,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'login') {
             $_SESSION['logged_in'] = true;
             $_SESSION['role'] = 'admin';
             $_SESSION['user_name'] = 'Super Administrator';
-            header("Location: index.php");
+            $requestedOrder = (int)($_GET['order_id'] ?? 0);
+            header('Location: index.php' . ($requestedOrder > 0 ? "?tab=orders&order_id=$requestedOrder" : ''));
             exit;
         } elseif (!empty($loginUser)) {
             // Check Reseller Login
@@ -127,6 +128,18 @@ if (isset($_POST['action']) && $_POST['action'] === 'login') {
 $isLogged = !empty($_SESSION['logged_in']);
 $role = $_SESSION['role'] ?? 'guest';
 $resellerId = ($role === 'reseller') ? (int)($_SESSION['reseller_id'] ?? 0) : null;
+
+if (isset($_GET['activation_feed'])) {
+    header('Cache-Control: no-store');
+    header('Content-Type: application/json');
+    if (!$isLogged || $role !== 'admin') {
+        http_response_code(403);
+        exit;
+    }
+    session_write_close();
+    echo json_encode(DB::activationFeed());
+    exit;
+}
 
 // Public Landing Page vs Management Portal
 $wantsPanel = isset($_GET['panel']) || isset($_GET['admin']) || (isset($_POST['action']) && in_array($_POST['action'], ['login', 'logout'], true));
@@ -599,6 +612,19 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $msgType = "success";
             }
 
+            elseif ($formType === 'test_activation_email' && $role === 'admin') {
+                require_once __DIR__ . '/activation-mail.php';
+                if (time() - ($_SESSION['last_mail_test'] ?? 0) < 60) {
+                    $msg = 'Veuillez patienter une minute entre deux tests.';
+                    $msgType = 'error';
+                } else {
+                    $_SESSION['last_mail_test'] = time();
+                    $accepted = ActivationMail::sendTest();
+                    $msg = $accepted ? 'Test accepté par Resend. Vérifiez votre messagerie.' : 'Envoi non confirmé. Vérifiez la configuration Resend.';
+                    $msgType = $accepted ? 'success' : 'error';
+                }
+            }
+
             // 11. Approve Order (Admin Only)
             elseif ($formType === 'approve_order' && $role === 'admin') {
                 $orderId = (int)($_POST['order_id'] ?? 0);
@@ -612,9 +638,9 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             elseif ($formType === 'reject_order' && $role === 'admin') {
                 $orderId = (int)($_POST['order_id'] ?? 0);
                 $adminNotes = trim($_POST['admin_notes'] ?? '');
-                DB::rejectOrder($orderId, $adminNotes ?: 'Rejected by admin');
-                $msg = "Order #{$orderId} has been rejected.";
-                $msgType = "success";
+                $rejected = DB::rejectOrder($orderId, $adminNotes ?: 'Rejected by admin');
+                $msg = $rejected ? "Order #{$orderId} has been rejected." : "Order missing or already processed.";
+                $msgType = $rejected ? "success" : "error";
             }
 
             // 13. Reseller Broadcast Message Management (Admin Only)
@@ -768,6 +794,7 @@ if ($isLogged) {
         'platform'        => $filterPlatform,
         'reseller_filter' => $filterReseller,
         'search'          => $filterSearch,
+        'mac_only'        => isset($_GET['mac_only']),
         'sort'            => $sortBy,
         'page'            => $currentPage,
         'per_page'        => $perPage,
@@ -2208,11 +2235,9 @@ input:focus, select:focus, textarea:focus {
             <?php if ($role === 'admin'): ?>
                 <a href="?tab=orders" class="tab-link <?= $activeTab === 'orders' ? 'active' : '' ?>" style="<?= $pendingOrdersCount > 0 ? 'border-color: #ef4444;' : '' ?>">
                     💰 Orders &amp; Activations
-                    <?php if ($pendingOrdersCount > 0): ?>
-                        <span style="background: #ef4444; color: #fff; padding: 2px 7px; border-radius: 10px; font-size: 11px; margin-left: 4px; font-weight: 800;">
+                    <span id="orderCount" <?= $pendingOrdersCount ? "" : "hidden" ?> style="background: #ef4444; color: #fff; padding: 2px 7px; border-radius: 10px; font-size: 11px; margin-left: 4px; font-weight: 800;">
                             <?= $pendingOrdersCount ?>
                         </span>
-                    <?php endif; ?>
                 </a>
                 <a href="?tab=resellers" class="tab-link <?= $activeTab === 'resellers' ? 'active' : '' ?>">👥 Resellers</a>
                 <a href="?tab=messages" class="tab-link <?= $activeTab === 'messages' ? 'active' : '' ?>" style="border-color: rgba(139, 92, 246, 0.45);">📢 Messages Revendeurs</a>
@@ -2222,6 +2247,7 @@ input:focus, select:focus, textarea:focus {
             <?php endif; ?>
         </nav>
 
+        <?php if ($role === 'admin') require __DIR__ . '/admin-activations.php'; ?>
         <?php if ($activeTab === 'playlists'): ?>
             <?php
                 $buildFilterUrl = function(array $overrides = []) use ($filterStatus, $filterSearch, $filterPlatform, $filterReseller, $sortBy, $perPage, $currentPage) {
@@ -2229,6 +2255,7 @@ input:focus, select:focus, textarea:focus {
                         'tab'             => 'playlists',
                         'status'          => $filterStatus,
                         'q'               => $filterSearch,
+                        'mac_only'        => isset($_GET['mac_only']) ? 1 : null,
                         'platform'        => $filterPlatform,
                         'reseller_filter' => $filterReseller,
                         'sort'            => $sortBy,
@@ -3201,6 +3228,16 @@ input:focus, select:focus, textarea:focus {
         <?php elseif ($activeTab === 'orders' && $role === 'admin'): ?>
             <!-- Orders & Activations Management -->
             <div class="card">
+                <?php require_once __DIR__ . '/activation-mail.php'; ?>
+                <?php if (!ActivationMail::configured()): ?>
+                    <p role="status">Alertes e-mail inactives. Configurez le destinataire, l’expéditeur vérifié et la clé Resend sur le serveur.</p>
+                <?php else: ?>
+                    <form method="post">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                        <input type="hidden" name="form_type" value="test_activation_email">
+                        <button class="btn btn-secondary btn-sm">Envoyer un e-mail de test</button>
+                    </form>
+                <?php endif; ?>
                 <h2>
                     <span>💰 Orders &amp; Activations (<?= count($ordersList) ?> total, <?= $pendingOrdersCount ?> pending)</span>
                     <div style="font-size: 13px; font-weight: normal; display: flex; gap: 8px;">
@@ -3212,8 +3249,16 @@ input:focus, select:focus, textarea:focus {
                 <?php
                     $filterStatus = $_GET['status'] ?? '';
                     $displayOrders = $ordersList;
+                    if ((int)($_GET['order_id'] ?? 0) > 0) {
+                        $displayOrders = array_filter($displayOrders, fn($o) => (int)$o['id'] === (int)$_GET['order_id']);
+                    }
                     if ($filterStatus === 'pending') {
-                        $displayOrders = array_filter($ordersList, fn($o) => $o['status'] === 'pending');
+                        $displayOrders = array_filter($displayOrders, fn($o) => $o['status'] === 'pending');
+                    }
+                    if ($filterSearch !== '') {
+                        $compact = static fn($mac) => strtolower(str_replace([':', '.', '-', ' '], '', (string)$mac));
+                        $needle = $compact($filterSearch);
+                        $displayOrders = array_filter($displayOrders, fn($o) => $needle !== '' && str_contains($compact($o['mac_address']), $needle));
                     }
                 ?>
 
@@ -3307,7 +3352,7 @@ input:focus, select:focus, textarea:focus {
                                         </td>
                                         <td style="text-align:right; white-space:nowrap;">
                                             <?php if ($ord['status'] === 'pending'): ?>
-                                                <form method="post" style="display:inline;" onsubmit="return confirm('Approve order #<?= (int)$ord['id'] ?> and activate immediately?');">
+                                                <form method="post" style="display:inline;" data-summary="<?= htmlspecialchars(sprintf('#%d · %s · %s · %.2f DH', $ord['id'], $ord['mac_address'] ?: 'Reseller #'.$ord['reseller_id'], $ord['order_type'] === 'client' ? ($ord['plan'] === 'sub_lifetime' ? 'À vie' : '1 an') : $ord['credits'].' crédits', $ord['amount_dh']), ENT_QUOTES) ?>" onsubmit="return confirm(this.dataset.summary + '\nPaiement reçu et vérifié ? Confirmer pour activer le compte ou ajouter les crédits immédiatement.')">
                                                     <input type="hidden" name="form_type" value="approve_order">
                                                     <input type="hidden" name="order_id" value="<?= (int)$ord['id'] ?>">
                                                     <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">

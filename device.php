@@ -242,7 +242,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'admin_notes'     => null
                 ]);
 
-                $msg = "Demande d'activation N° #{$orderId} transmise avec succès ! Nous validons votre paiement dans les plus brefs délais.";
+                require_once __DIR__ . '/activation-mail.php';
+                ActivationMail::notify($orderId);
+                $msg = "Demande d’activation #{$orderId} enregistrée. Paiement en attente de vérification avant activation.";
                 $msgType = "success";
             }
         }

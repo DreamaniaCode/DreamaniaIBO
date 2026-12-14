@@ -1,4 +1,5 @@
 RewriteEngine On
+RewriteRule (^|/)\.env($|\.) - [F,L,NC]
 RewriteBase /
 
 # Redirect legacy static landing.html to dynamic landing.php with live database pricing

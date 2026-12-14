@@ -4,4 +4,6 @@ spider_backup/
 .git/
 .gitignore
 test_*.php
+.env
+data/.env
 

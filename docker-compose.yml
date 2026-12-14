@@ -7,6 +7,9 @@ services:
     expose:
       - "80"
     environment:
+      - ACTIVATION_EMAIL_TO
+      - ACTIVATION_EMAIL_FROM
+      - RESEND_API_KEY
       - DATABASE_URL=${DATABASE_URL:-}
     volumes:
       - dreamania_data:/var/www/html/data

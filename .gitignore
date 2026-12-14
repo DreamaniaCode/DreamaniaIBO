@@ -22,4 +22,5 @@ __pycache__/
 Thumbs.db
 test_*.php
 test_*.py
+.env
 
