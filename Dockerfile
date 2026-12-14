@@ -32,4 +32,7 @@ RUN mkdir -p /var/www/html/data \
 
 EXPOSE 80
 
-CMD ["apache2-foreground"]
+# The data volume can still contain the original 1.2.8 download.
+# Replace only that exact artifact, preserving subsequent admin uploads.
+RUN cp data/app.apk /opt/dreamania.apk
+CMD set -e; if [ ! -f data/app.apk ] || echo "8842a450d6030469b11db25b67e2e9c11c57d09f20f95a10d543ab989adc0c82  data/app.apk" | sha256sum --check --status; then install -o www-data -g www-data -m 644 /opt/dreamania.apk data/app.apk.new && mv -f data/app.apk.new data/app.apk; fi; exec apache2-foreground

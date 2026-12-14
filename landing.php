@@ -16,9 +16,9 @@ $paymentConfig = method_exists('DB', 'getPaymentConfig') ? DB::getPaymentConfig(
     'rib_swift'        => DB::getSetting('rib_swift', 'CIHMMAMC'),
 ];
 $downloaderCode = $pricing['downloader_code'] ?? '7454701';
-$rawVersion = DB::getSetting('app_version', '1.2.8');
+$rawVersion = DB::getSetting('app_version', '1.3.0');
 $release = ltrim($rawVersion, 'vV');
-$appVersion = 'v' . (version_compare($release, '1.2.8', '>=') ? $release : '1.2.8') . ' PRO';
+$appVersion = 'v' . (version_compare($release, '1.3.0', '>=') ? $release : '1.3.0') . ' PRO';
 $officialDomain = 'https://dm.lumineasy.com';
 
 $c1y_dh = (int)($pricing['client_1y_dh'] ?? 50);
@@ -300,7 +300,6 @@ figcaption{margin-top:20px}
 <a href="/privacy<?= $en ? '' : '?lang='.$lang.'#'.$lang ?>"><?= $t('Confidentialité','Privacy', 'الخصوصية') ?></a>
 <a href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device', 'جهازي') ?></a>
 <a href="/index.php?panel=1"><?= $t('Administration et revendeurs','Admin and resellers', 'الإدارة والموزّعون') ?></a>
-<?php require __DIR__ . '/support-guide.php'; ?>
 </div></footer>
 <dialog id="payment" aria-labelledby="plan">
 <form method="dialog"><button style="float:inline-end"><?= $t('Fermer','Close', 'إغلاق') ?> ×</button></form>
@@ -344,5 +343,6 @@ document.querySelectorAll('[data-copy]').forEach(button => button.onclick = asyn
     }
 });
 </script>
+<?php require __DIR__ . '/support-guide.php'; ?>
 </body>
 </html>

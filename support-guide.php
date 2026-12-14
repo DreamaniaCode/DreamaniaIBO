@@ -24,9 +24,22 @@ $answers = match ($lang) {
     'Comment envoyer un message ?' => 'Après validation du formulaire, le récapitulatif propose un message WhatsApp facultatif avec le numéro de commande. Ce message ne déclenche pas l’activation.',
 ],
 };
+if (!empty($adminGuide)) {
+    $answers = [
+        'Comment retrouver un appareil ?' => 'Utilisez la recherche MAC dans le panneau. Vérifiez la clé et la date d’expiration sur la fiche du bon appareil.',
+        'Comment vérifier une commande ?' => 'Dans les commandes, comparez le montant et la référence avec la transaction reçue sur votre compte bancaire ou PayPal. Un message ou une capture seuls ne prouvent pas le paiement.',
+        'Quand activer un compte ?' => 'Après vérification du paiement, contrôlez la MAC et la formule avant de valider la commande. Vérifiez ensuite la nouvelle date d’expiration.',
+        'Un client voit encore une ancienne version ?' => 'Comparez la version affichée dans ses réglages à celle du site. Pour Android, utilisez le téléchargement officiel et installez la mise à jour sans désinstaller le lecteur.',
+    ];
+}
 ?>
 <style>
-#orderGuide{position:relative;text-align:start;color:inherit}
+#orderGuide{position:fixed;inset-inline-end:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:95;display:flex;align-items:center;gap:6px;text-align:start;color:#fff;background:#101929;border:1px solid #43536c;border-radius:18px;padding:5px;box-shadow:0 6px 25px #02081555;font:14px/1.4 system-ui}
+body:has(#orderGuide){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+#orderGuide>button,#orderGuide>a{min-height:44px;box-sizing:border-box}
+#orderGuide :focus-visible{outline:3px solid #85ddff;outline-offset:2px}
+#orderGuide dialog{overflow:auto;overscroll-behavior:contain;box-sizing:border-box}
+@media(max-width:540px){#orderGuide{inset-inline-end:8px;max-width:calc(100vw - 16px);font-size:13px}#orderGuide>a{font-size:13px}}
 #orderGuide dialog{margin:auto;width:min(420px,92vw);max-height:85dvh;padding:22px;background:#121927;border:1px solid #394354;border-radius:20px;color:#f5f7fb;text-align:start;font:15px/1.5 system-ui}
 #orderGuide dialog::backdrop{background:#03060bba}
 #orderGuide button{background:#273248;color:inherit;border:none;padding:10px 12px;border-radius:12px;cursor:pointer;font:inherit}
@@ -43,7 +56,7 @@ $answers = match ($lang) {
 </style>
 <div id="orderGuide">
     <button type="button" aria-haspopup="dialog" onclick="document.getElementById('guideDialog').showModal()"><?= $t('Assistant d’aide','Help assistant','مساعد الدعم') ?></button>
-    <a class="support-group" href="<?= $groupUrl ?>" target="_blank" rel="noopener noreferrer"><?= $groupTitle ?> ↗</a>
+    <a class="support-group" aria-label="<?= $groupTitle ?>" title="<?= $groupTitle ?>" href="<?= $groupUrl ?>" target="_blank" rel="noopener noreferrer"><?= $t('Groupe WhatsApp','Join group','انضم للمجموعة') ?> ↗</a>
     <dialog id="guideDialog" aria-labelledby="guideTitle">
         <form method="dialog" style="float:inline-end"><button aria-label="<?= $t('Fermer','Close','إغلاق') ?>">×</button></form>
         <strong id="guideTitle">Dreamania · <?= $t('Aide automatique','Automated help','مساعدة تلقائية') ?></strong>
@@ -53,7 +66,9 @@ $answers = match ($lang) {
         <?php endforeach; ?>
         </div>
         <output aria-live="polite"><?= $t('Choisissez une question ci-dessus.','Choose a question above.','اختر سؤالًا من القائمة أعلاه.') ?></output>
+        <?php if (empty($adminGuide)): ?>
         <a href="/device.php?lang=<?= $lang ?>#activation-section"><?= $t('Mon appareil','My device','جهازي') ?> ↗</a>
+        <?php endif; ?>
         <hr>
         <a class="support-group" href="<?= $groupUrl ?>" target="_blank" rel="noopener noreferrer"><?= $groupTitle ?> ↗</a>
         <small><?= $t('Aide générale uniquement. Ne publiez ni clé, ni reçu, ni coordonnées dans le groupe.', 'General help only. Keep device keys, receipts and personal details out of the group.', 'المجموعة للمساعدة العامة فقط. لا تنشر مفتاح جهازك أو إيصال الدفع أو بياناتك الشخصية فيها.') ?></small>
@@ -64,6 +79,7 @@ document.querySelectorAll('#orderGuide [data-answer]').forEach(button => {
     button.onclick = () => {
         button.parentNode.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
         document.querySelector('#orderGuide output').textContent = button.dataset.answer;
+        document.querySelector('#orderGuide output').scrollIntoView({block:'nearest'});
     };
 });
 </script>

@@ -1476,9 +1476,6 @@ if ($isClientLogged) {
             <div>
                 © <?= date('Y') ?> <strong>Dreamania Player</strong>. <?= $t("Tous droits réservés.", "All rights reserved.", 'جميع الحقوق محفوظة.') ?>
             </div>
-            <div>
-                <?php require __DIR__ . '/support-guide.php'; ?>
-            </div>
         </div>
     </footer>
 
@@ -1592,5 +1589,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 </script>
+<?php require __DIR__ . '/support-guide.php'; ?>
 </body>
 </html>
