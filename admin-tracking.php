@@ -11,10 +11,12 @@ $query = substr(trim((string)($_GET['client'] ?? '')),0,100);
 $labels = [''=>'Tous','current'=>'1.3.0 ou plus récente','old'=>'Ancienne version','unknown'=>'Version inconnue','other'=>'Samsung Tizen','confirmed'=>'Réception confirmée','sent'=>'Envoyée, non confirmée','none'=>'Aucun envoi enregistré'];
 if (!isset($labels[$filter])) $filter='';
 $totals = array_fill_keys(array_keys($labels),0);
+$kind = array_column($allAppNotifications,'target_type','id')[$selected] ?? 'all';
+$audience = $kind === 'android130' ? 'JOIN notification_audience a ON a.device_id=d.id AND a.notification_id='.(int)$selected : '';
 $report = DB::getConnection()->prepare("SELECT d.mac_address,d.app_version,d.last_seen,d.notes,
     n.sent_at,n.received_at,
     (SELECT customer_name FROM orders WHERE mac_address=d.mac_address AND customer_name IS NOT NULL ORDER BY id DESC LIMIT 1) AS customer
-    FROM devices d LEFT JOIN notification_delivery n ON n.device_id=d.id AND n.notification_id=?
+    FROM devices d $audience LEFT JOIN notification_delivery n ON n.device_id=d.id AND n.notification_id=?
     WHERE d.deleted_at IS NULL ORDER BY d.last_seen DESC,d.id DESC");
 $report->execute([$selected]);
 $rows=[];
@@ -45,6 +47,7 @@ $reportLink=static fn($state,$p=1)=>'?'.http_build_query(['tab'=>'tracking','not
 </style>
 <section class="card" id="tracking">
 <h2>Suivi des appareils · Android 1.3.0</h2>
+<?php if ($kind==='android130'): ?><p>Rappel ciblé · Seuls les appareils sélectionnés au lancement sont listés. Les appareils passés à la 1.3.0 ne reçoivent plus ce rappel.</p><?php endif ?>
 <p>Dernière version déclarée par chaque appareil. Une réception confirme que l’application a reçu le message, sans garantir sa lecture. Les anciennes installations ne renvoient pas de confirmation. Les envois antérieurs au suivi ne sont pas reconstitués.</p>
 <form method="get">
 <input type="hidden" name="tab" value="tracking">

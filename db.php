@@ -229,6 +229,12 @@ class DB {
             PRIMARY KEY(notification_id, device_id)
         )");
 
+        $pdo->exec("CREATE TABLE IF NOT EXISTS notification_audience (
+            notification_id INT NOT NULL REFERENCES app_notifications(id) ON DELETE CASCADE,
+            device_id INT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+            PRIMARY KEY(notification_id, device_id)
+        )");
+
         // Seed default notification if empty
         try {
             $countNotif = (int) $pdo->query("SELECT COUNT(*) FROM app_notifications")->fetchColumn();
@@ -1733,11 +1739,28 @@ class DB {
         $stmt->execute([hash('sha256', $token)]);
     }
 
-    public static function getActiveInAppNotification(?string $mac = null, ?int $resellerId = null): ?array {
+    public static function needsAndroid130(string $version, string $model): bool {
+        $v = ltrim(trim($version), 'vV');
+        return !preg_match('/tizen|webos|amazon appstore/i', $model)
+            && preg_match('/^[0-9]+(\.[0-9]+){1,3}$/D', $v)
+            && $v !== '1.0.0' && version_compare($v, '1.3.0', '<');
+    }
+
+    public static function getActiveInAppNotification(int $deviceId = 0, string $version = '', string $model = '', string $language = ''): ?array {
         $pdo = self::getConnection();
-        $stmt = $pdo->prepare("SELECT * FROM app_notifications WHERE is_active = 1 ORDER BY id DESC LIMIT 1");
-        $stmt->execute();
+        $eligible = $deviceId > 0 && self::needsAndroid130($version, $model);
+        $stmt = $pdo->prepare("SELECT n.* FROM app_notifications n WHERE n.is_active = 1 AND
+            (n.target_type='all' OR (n.target_type='android130' AND EXISTS (
+              SELECT 1 FROM notification_audience a WHERE a.notification_id=n.id AND a.device_id=?
+            ))) ORDER BY n.id DESC LIMIT 1");
+        $stmt->execute([$eligible ? $deviceId : -1]);
         $res = $stmt->fetch();
+        if ($res && $res['target_type'] === 'android130') {
+            $lines = explode("\n", $res['message']);
+            $key = strtolower(substr($language, 0, 2));
+            $i = ['en'=>0, 'fr'=>1, 'ar'=>2][$key] ?? null;
+            if ($i !== null && count($lines) === 4) $res['message'] = $lines[$i]."\n".$lines[3];
+        }
         return $res ?: null;
     }
 
@@ -1755,7 +1778,7 @@ class DB {
 
     public static function updateAppNotification(int $id, string $type, string $title, string $message, string $targetType = 'all', string $targetValue = '', int $isActive = 1): bool {
         $pdo = self::getConnection();
-        $stmt = $pdo->prepare("UPDATE app_notifications SET type = ?, title = ?, message = ?, target_type = ?, target_value = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+        $stmt = $pdo->prepare("UPDATE app_notifications SET type = ?, title = ?, message = ?, target_type = ?, target_value = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND target_type='all'");
         return $stmt->execute([$type, $title, $message, $targetType, $targetValue, $isActive, $id]);
     }
 

@@ -456,7 +456,10 @@ function handleAuthenticate(): void {
     }
 
     // In-App Notification check
-    $notif = DB::getActiveInAppNotification();
+    // The legacy HTTP client sends a fixed French header, independent of its locale.
+    $locale = $payload['language'] ?? $payload['locale'] ?? '';
+    $notif = DB::getActiveInAppNotification($access['restricted'] ? 0 : (int)$device['id'],
+        $version, $deviceModel ?: ($device['notes'] ?? ''), is_string($locale) ? $locale : '');
     $notifId = $notif ? (int)$notif['id'] : 0;
     $notifTitle = $notif ? $notif['title'] : ($settings['note_title'] ?? 'Dreamania Player');
     $notifMsg = $notif ? $notif['message'] : ($settings['note_content'] ?? 'Welcome to Dreamania Player!');
