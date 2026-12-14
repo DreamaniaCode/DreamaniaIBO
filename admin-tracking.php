@@ -1,5 +1,6 @@
 <?php
 if (empty($isLogged) || ($role ?? '') !== 'admin') exit;
+require_once __DIR__.'/panel-language.php';
 $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $selected = (int)($_GET['notice'] ?? 0);
 $available = array_column($allAppNotifications,'id');
@@ -9,6 +10,7 @@ if (!in_array($selected, array_map('intval',$available), true)) {
 $filter = (string)($_GET['state'] ?? '');
 $query = substr(trim((string)($_GET['client'] ?? '')),0,100);
 $labels = [''=>'Tous','current'=>'1.3.0 ou plus récente','old'=>'Ancienne version','unknown'=>'Version inconnue','other'=>'Samsung Tizen','confirmed'=>'Réception confirmée','sent'=>'Envoyée, non confirmée','none'=>'Aucun envoi enregistré'];
+$labels = array_map('panelText', $labels);
 if (!isset($labels[$filter])) $filter='';
 $totals = array_fill_keys(array_keys($labels),0);
 $kind = array_column($allAppNotifications,'target_type','id')[$selected] ?? 'all';
@@ -46,36 +48,36 @@ $reportLink=static fn($state,$p=1)=>'?'.http_build_query(['tab'=>'tracking','not
 #tracking p{line-height:1.6;font-size:14px}
 </style>
 <section class="card" id="tracking">
-<h2>Suivi des appareils · Android 1.3.0</h2>
-<?php if ($kind==='android130'): ?><p>Rappel ciblé · Seuls les appareils sélectionnés au lancement sont listés. Les appareils passés à la 1.3.0 ne reçoivent plus ce rappel.</p><?php endif ?>
-<p>Dernière version déclarée par chaque appareil. Une réception confirme que l’application a reçu le message, sans garantir sa lecture. Les anciennes installations ne renvoient pas de confirmation. Les envois antérieurs au suivi ne sont pas reconstitués.</p>
+<h2><?= panelText('Suivi des appareils · Android 1.3.0') ?></h2>
+<?php if ($kind==='android130'): ?><p><?= panelText('Rappel ciblé · Seuls les appareils sélectionnés au lancement sont listés. Les appareils passés à la 1.3.0 ne reçoivent plus ce rappel.') ?></p><?php endif ?>
+<p><?= panelText('Dernière version déclarée par chaque appareil. Une réception confirme que l’application a reçu le message, sans garantir sa lecture. Les anciennes installations ne renvoient pas de confirmation. Les envois antérieurs au suivi ne sont pas reconstitués.') ?></p>
 <form method="get">
 <input type="hidden" name="tab" value="tracking">
-<select name="notice" aria-label="Notification">
+<select name="notice" aria-label="<?= panelText('Notification') ?>">
 <?php foreach($allAppNotifications as $notice): ?>
 <option value="<?= (int)$notice['id'] ?>" <?= (int)$notice['id']===$selected?'selected':'' ?>><?= $h($notice['title']) ?></option>
 <?php endforeach ?>
 </select>
-<input type="search" name="client" placeholder="Nom ou adresse MAC" aria-label="Nom ou adresse MAC" value="<?= $h($query) ?>">
-<button class="btn btn-primary">Rechercher</button>
-<a class="btn" href="?tab=tracking">Réinitialiser</a>
+<input type="search" name="client" placeholder="<?= panelText('Nom ou adresse MAC') ?>" aria-label="<?= panelText('Nom ou adresse MAC') ?>" value="<?= $h($query) ?>">
+<button class="btn btn-primary"><?= panelText('Rechercher') ?></button>
+<a class="btn" href="?tab=tracking"><?= panelText('Réinitialiser') ?></a>
 </form>
-<nav aria-label="Filtrer les appareils">
+<nav aria-label="<?= panelText('Filtrer les appareils') ?>">
 <?php foreach($labels as $key=>$label): ?>
 <a href="<?= $h($reportLink($key)) ?>" <?= $key===$filter?'aria-current="true"':'' ?>><?= $label ?> <b><?= $totals[$key] ?></b></a>
 <?php endforeach ?>
 </nav>
-<div style="overflow:auto"><table><thead><tr><th>Client / MAC</th><th>Version déclarée</th><th>Dernier contact</th><th>Notification</th><th>Premier envoi</th><th>Réception</th></tr></thead><tbody>
+<div style="overflow:auto"><table><thead><tr><th><?= panelText('Client / MAC') ?></th><th><?= panelText('Version déclarée') ?></th><th><?= panelText('Dernier contact') ?></th><th><?= panelText('Notification') ?></th><th><?= panelText('Premier envoi') ?></th><th><?= panelText('Réception') ?></th></tr></thead><tbody>
 <?php foreach(array_slice($rows,($pg-1)*25,25) as [$item,$vs,$ds]): ?>
 <tr><td><?= $h($item['customer']?:'—') ?><small><?= $h($item['mac_address']) ?></small></td>
 <td><?= $h($item['app_version']?:'—') ?><small><?= $labels[$vs] ?></small></td>
 <td><?= $h($item['last_seen']) ?></td><td><?= $labels[$ds] ?></td><td><?= $h($item['sent_at']??'—') ?></td><td><?= $h($item['received_at']??'—') ?></td></tr>
 <?php endforeach ?>
-<?php if(!$rows): ?><tr><td colspan="6">Aucun appareil correspondant.</td></tr><?php endif ?>
+<?php if(!$rows): ?><tr><td colspan="6"><?= panelText('Aucun appareil correspondant.') ?></td></tr><?php endif ?>
 </tbody></table></div>
-<nav aria-label="Pages du suivi">
-<?php if($pg>1): ?><a href="<?= $h($reportLink($filter,$pg-1)) ?>">Précédente</a><?php endif ?>
+<nav aria-label="<?= panelText('Pages du suivi') ?>">
+<?php if($pg>1): ?><a href="<?= $h($reportLink($filter,$pg-1)) ?>"><?= panelText('Précédente') ?></a><?php endif ?>
 Page <?= $pg ?> / <?= $pages ?>
-<?php if($pg<$pages): ?><a href="<?= $h($reportLink($filter,$pg+1)) ?>">Suivante</a><?php endif ?>
+<?php if($pg<$pages): ?><a href="<?= $h($reportLink($filter,$pg+1)) ?>"><?= panelText('Suivante') ?></a><?php endif ?>
 </nav>
 </section>

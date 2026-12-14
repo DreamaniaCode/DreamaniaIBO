@@ -18,20 +18,20 @@ $searchOrders = $activeTab === 'orders';
 <section id="macTools">
     <form method="get">
         <input type="hidden" name="mac_only" value="1">
-        <input type="search" name="q" aria-label="Adresse MAC complète ou partielle" placeholder="MAC · AA:BB:CC ou AABBCC" value="<?= htmlspecialchars(($searchOrders || $activeTab === 'playlists') ? $filterSearch : '', ENT_QUOTES) ?>">
-        <select name="tab" aria-label="Rechercher dans">
-            <option value="playlists">Comptes</option>
-            <option value="orders" <?= $searchOrders ? 'selected' : '' ?>>Commandes</option>
+        <input type="search" name="q" aria-label="<?= panelText('Adresse MAC complète ou partielle') ?>" placeholder="MAC · AA:BB:CC ou AABBCC" value="<?= htmlspecialchars(($searchOrders || $activeTab === 'playlists') ? $filterSearch : '', ENT_QUOTES) ?>">
+        <select name="tab" aria-label="<?= panelText('Rechercher dans') ?>">
+            <option value="playlists"><?= panelText('Comptes') ?></option>
+            <option value="orders" <?= $searchOrders ? 'selected' : '' ?>><?= panelText('Commandes') ?></option>
         </select>
         <?php if ($searchOrders && ($_GET['status'] ?? '') === 'pending'): ?>
             <input type="hidden" name="status" value="pending">
         <?php endif; ?>
-        <button class="btn btn-sm">Rechercher</button>
+        <button class="btn btn-sm"><?= panelText('Rechercher') ?></button>
     </form>
-    <a class="btn btn-secondary btn-sm" id="pendingLink" href="?tab=orders&amp;status=pending"><?= $pendingOrdersCount ?> en attente</a>
-    <button type="button" class="btn btn-secondary btn-sm" id="macNotify">Activer les alertes navigateur</button>
+    <a class="btn btn-secondary btn-sm" id="pendingLink" href="?tab=orders&amp;status=pending"><?= $pendingOrdersCount ?> <?= panelText('en attente') ?></a>
+    <button type="button" class="btn btn-secondary btn-sm" id="macNotify"><?= panelText('Activer les alertes navigateur') ?></button>
     <details>
-        <summary>Activations récentes · <small id="macState">Connexion…</small></summary>
+        <summary><?= panelText('Activations récentes ·') ?> <small id="macState"><?= panelText('Connexion…') ?></small></summary>
         <div id="macLog"></div>
     </details>
     <a id="macToast" role="status" hidden></a>
@@ -45,8 +45,8 @@ $searchOrders = $activeTab === 'orders';
     try { enabled = supported && Notification.permission === 'granted' && localStorage.macAlerts === 'on'; } catch {}
     function label() {
         button.disabled = !supported || Notification.permission === 'denied';
-        button.textContent = button.disabled ? 'Alertes dans le panneau uniquement' :
-            enabled ? 'Désactiver les alertes navigateur' : 'Activer les alertes navigateur';
+        button.textContent = button.disabled ? <?= json_encode(''.panelText('Alertes dans le panneau uniquement').'') ?> :
+            enabled ? <?= json_encode(''.panelText('Désactiver les alertes navigateur').'') ?> : <?= json_encode(''.panelText('Activer les alertes navigateur').'') ?>;
     }
     label();
     const form = el('macTools').querySelector('form');
@@ -65,20 +65,20 @@ $searchOrders = $activeTab === 'orders';
             const res = await fetch('?activation_feed=1', {cache:'no-store'});
             if (!res.ok) throw Error();
             const {events, pending} = await res.json();
-            el('pendingLink').textContent = pending + ' en attente';
+            el('pendingLink').textContent = pending + <?= json_encode(' '.panelText('en attente').'') ?>;
             el('orderCount').hidden = !pending;
             el('orderCount').textContent = pending;
-            el('macState').textContent = 'À jour · ' + new Date().toLocaleTimeString();
+            el('macState').textContent = <?= json_encode(''.panelText('À jour ·').' ') ?> + new Date().toLocaleTimeString();
             const latest = Number(events[0]?.id || 0);
             if (latest === cursor) return;
             const log = el('macLog');
-            log.textContent = events.length ? '' : 'Aucune nouvelle activité';
+            log.textContent = events.length ? '' : <?= json_encode(''.panelText('Aucune nouvelle activité').'') ?>;
             for (const item of events) {
                 const link = document.createElement('a'), date = document.createElement('small');
-                const action = item.kind === 'requested' ? 'Demande reçue' : 'Compte activé';
-                const plan = item.plan === 'sub_lifetime' ? 'À vie' : '1 an';
+                const action = item.kind === 'requested' ? <?= json_encode(''.panelText('Demande reçue').'') ?> : <?= json_encode(''.panelText('Compte activé').'') ?>;
+                const plan = item.plan === 'sub_lifetime' ? <?= json_encode(''.panelText('À vie').'') ?> : <?= json_encode(''.panelText('1 an').'') ?>;
                 link.href = '?tab=' + (item.order_id ? 'orders' : 'playlists') + '&mac_only=1&q=' + encodeURIComponent(item.mac_address);
-                link.textContent = [action, item.mac_address, plan, item.order_id ? '#' + item.order_id : 'Manuel'].join(' · ');
+                link.textContent = [action, item.mac_address, plan, item.order_id ? '#' + item.order_id : <?= json_encode(''.panelText('Manuel').'') ?>].join(' · ');
                 if (cursor !== null && Number(item.id) > cursor && Number(item.id) === latest) {
                     const count = events.filter(e => Number(e.id) > cursor).length;
                     toast.href = count > 1 ? '#macTools' : link.href;
@@ -91,7 +91,7 @@ $searchOrders = $activeTab === 'orders';
                         try {
                             const notice = new Notification('Dreamania Player', {body:toast.textContent, tag:'activation-'+latest});
                             notice.onclick = () => { window.focus(); toast.click(); notice.close(); };
-                        } catch { button.textContent = 'Alertes dans le panneau uniquement'; }
+                        } catch { button.textContent = <?= json_encode(''.panelText('Alertes dans le panneau uniquement').'') ?>; }
                     }
                 }
                 date.textContent = item.created_at;
@@ -100,7 +100,7 @@ $searchOrders = $activeTab === 'orders';
             }
             cursor = latest;
         } catch {
-            el('macState').textContent = 'Suivi interrompu · nouvelle tentative dans 15 s';
+            el('macState').textContent = <?= json_encode(''.panelText('Suivi interrompu · nouvelle tentative dans 15 s').'') ?>;
         } finally { loading = false; }
     }
     refresh();

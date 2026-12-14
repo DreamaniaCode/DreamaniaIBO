@@ -25,12 +25,26 @@ $answers = match ($lang) {
 ],
 };
 if (!empty($adminGuide)) {
-    $answers = [
+    $answers = match ($lang) {
+    'en' => [
+        'How do I find a device?' => 'Search by MAC address. Check the device key and expiry on the matching account.',
+        'How do I verify payment?' => 'Compare the amount and reference in Orders with the payment received in your bank or PayPal account. A screenshot alone is insufficient.',
+        'When can I activate an account?' => 'Verify payment, the MAC address and the plan before approving the order. Then check the new expiry date.',
+        'How do I check updates?' => 'Open Update tracking to see the version reported by each device. Install the Android APK from the website without uninstalling the player.',
+    ],
+    'ar' => [
+        'كيف أجد جهازا؟' => 'ابحث بعنوان MAC وتحقق من مفتاح الجهاز وتاريخ انتهاء الحساب.',
+        'كيف أتحقق من الدفع؟' => 'قارن المبلغ والمرجع في الطلبات بالدفعة المستلمة في حسابك البنكي أو باي بال. لقطة الشاشة وحدها لا تكفي.',
+        'متى أفعّل الحساب؟' => 'تحقق من الدفع وعنوان MAC والباقة قبل قبول الطلب ثم راجع تاريخ الانتهاء الجديد.',
+        'كيف أتابع التحديثات؟' => 'افتح متابعة التحديثات لمعرفة إصدار كل جهاز. ثبّت ملف أندرويد من الموقع دون حذف التطبيق.',
+    ],
+    default => [
         'Comment retrouver un appareil ?' => 'Utilisez la recherche MAC dans le panneau. Vérifiez la clé et la date d’expiration sur la fiche du bon appareil.',
         'Comment vérifier une commande ?' => 'Dans les commandes, comparez le montant et la référence avec la transaction reçue sur votre compte bancaire ou PayPal. Un message ou une capture seuls ne prouvent pas le paiement.',
         'Quand activer un compte ?' => 'Après vérification du paiement, contrôlez la MAC et la formule avant de valider la commande. Vérifiez ensuite la nouvelle date d’expiration.',
         'Un client voit encore une ancienne version ?' => 'Comparez la version affichée dans ses réglages à celle du site. Pour Android, utilisez le téléchargement officiel et installez la mise à jour sans désinstaller le lecteur.',
-    ];
+    ],
+    };
 }
 ?>
 <style>
