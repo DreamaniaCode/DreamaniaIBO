@@ -1,7 +1,11 @@
 FROM php:8.2-apache
 
 # Install SQLite3 & PostgreSQL PDO extensions
-RUN apt-get update && apt-get install -y \
+# BuildKit uses upstream DNS directly. Use TCP during this layer on networks
+# where UDP lookups time out, without changing the running application's DNS.
+RUN export RES_OPTIONS="use-vc timeout:4 attempts:2" \
+    && apt-get -o Acquire::Retries=2 -o Acquire::ForceIPv4=true update \
+    && apt-get -o Acquire::Retries=2 -o Acquire::ForceIPv4=true install -y \
     libsqlite3-dev \
     sqlite3 \
     libpq-dev \
