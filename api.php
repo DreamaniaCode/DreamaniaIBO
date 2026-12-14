@@ -28,6 +28,12 @@ if (str_starts_with(rawurldecode($uri), '/data/playlists/')) {
 
 if (str_ends_with($uri, '/download') || str_ends_with($uri, '/7454701') || str_ends_with($uri, '/app.apk') || str_ends_with($uri, '/DreamaniaPlayer.apk') || str_ends_with($uri, '/DreamaniaIBOPro.apk') || $action === 'download_apk') {
     handleDownloadApk();
+} elseif ($action === 'notification_receipt') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
+    $receipt = json_decode(file_get_contents('php://input'), true);
+    if (is_string($receipt['token'] ?? null)) DB::confirmNotification($receipt['token']);
+    http_response_code(204);
+    exit;
 } elseif ($action === 'upload_apk') {
     handleUploadApk();
 } elseif (str_ends_with($uri, '/authenticate') || $action === 'authenticate') {
@@ -372,7 +378,7 @@ function handleAuthenticate(): void {
     if ($appType !== 'mobile' && $appType !== 'tv') {
         $appType = 'tv';
     }
-    $version = trim((string)($payload['version'] ?? ($_GET['version'] ?? '1.2.7')));
+    $version = trim((string)($payload['version'] ?? ($_GET['version'] ?? '')));
     $deviceModel = trim((string)($payload['device_model'] ?? ($_GET['device_model'] ?? '')));
 
     // If direct MAC provided in payload or query
@@ -493,6 +499,13 @@ function handleAuthenticate(): void {
         'urls'                 => $urls,
     ];
 
+    if ($notifId && !$access['restricted']) {
+        try {
+            $appInfo['receipt_token'] = DB::notificationToken($notifId, (int)$device['id']);
+        } catch (Throwable $e) {
+            error_log('Notification tracking unavailable');
+        }
+    }
     $jsonPayload = json_encode($appInfo, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     $obfuscatedData = CryptoHelper::obfuscate($jsonPayload);
 

@@ -760,7 +760,7 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 // Fetch Data for Display
 $activeTab = $_GET['tab'] ?? 'playlists';
-if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages'])) {
+if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages', 'tracking'])) {
     $activeTab = 'playlists';
 }
 
@@ -2067,22 +2067,22 @@ input:focus, select:focus, textarea:focus {
             ?>
 
             <!-- Dismissed Notification Recovery Pill -->
-            <div id="broadcastDismissedPill" style="display:none; margin-bottom:20px; background:linear-gradient(135deg, rgba(139,92,246,0.15), rgba(16,185,129,0.1)); border:1px dashed rgba(139,92,246,0.4); border-radius:14px; padding:10px 18px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <div id="broadcastDismissedPill" style="display:flex; margin-bottom:20px; background:linear-gradient(135deg, rgba(139,92,246,0.15), rgba(16,185,129,0.1)); border:1px dashed rgba(139,92,246,0.4); border-radius:14px; padding:10px 18px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
                 <div style="display:flex; align-items:center; gap:10px;">
                     <span style="font-size:18px;">📢</span>
                     <span style="font-size:13px; color:#cbd5e1;">
-                        Notification revendeur masquée : <strong style="color:#fff;"><?= htmlspecialchars($latestResellerMessage['title']) ?></strong>
+                        Annonce : <strong style="color:#fff;"><?= htmlspecialchars($latestResellerMessage['title']) ?></strong>
                     </span>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
                     <button type="button" onclick="restoreBroadcastCard()" style="background:rgba(139,92,246,0.25); border:1px solid rgba(139,92,246,0.5); color:#c4b5fd; border-radius:8px; padding:5px 14px; font-size:12px; font-weight:700; cursor:pointer;">
-                        👁️ Réafficher la notification
+                        👁️ Afficher
                     </button>
                 </div>
             </div>
 
             <!-- Full / Collapsible Broadcast Card -->
-            <div class="reseller-broadcast-card card-3d" id="resellerBroadcastCard" data-msg-id="<?= $msgId ?>">
+            <div class="reseller-broadcast-card card-3d is-dismissed" id="resellerBroadcastCard" data-msg-id="<?= $msgId ?>">
                 <div class="broadcast-top-row">
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1; min-width:260px;">
                         <span class="broadcast-badge type-<?= htmlspecialchars($latestResellerMessage['type'] ?? 'update') ?>">
@@ -2239,6 +2239,7 @@ input:focus, select:focus, textarea:focus {
                             <?= $pendingOrdersCount ?>
                         </span>
                 </a>
+                <a href="?tab=tracking" class="tab-link <?= $activeTab === 'tracking' ? 'active' : '' ?>">Suivi des mises à jour</a>
                 <a href="?tab=resellers" class="tab-link <?= $activeTab === 'resellers' ? 'active' : '' ?>">👥 Resellers</a>
                 <a href="?tab=messages" class="tab-link <?= $activeTab === 'messages' ? 'active' : '' ?>" style="border-color: rgba(139, 92, 246, 0.45);">📢 Messages Revendeurs</a>
                 <a href="?tab=dns" class="tab-link <?= $activeTab === 'dns' ? 'active' : '' ?>">🌐 DNS Portals</a>
@@ -2248,7 +2249,9 @@ input:focus, select:focus, textarea:focus {
         </nav>
 
         <?php if ($role === 'admin') require __DIR__ . '/admin-activations.php'; ?>
-        <?php if ($activeTab === 'playlists'): ?>
+        <?php if ($activeTab === 'tracking' && $role === 'admin'): ?>
+            <?php require __DIR__ . '/admin-tracking.php'; ?>
+        <?php elseif ($activeTab === 'playlists'): ?>
             <?php
                 $buildFilterUrl = function(array $overrides = []) use ($filterStatus, $filterSearch, $filterPlatform, $filterReseller, $sortBy, $perPage, $currentPage) {
                     $params = array_merge([
@@ -3606,6 +3609,7 @@ input:focus, select:focus, textarea:focus {
             </div>
 
 
+            <a href="?tab=tracking" class="btn btn-secondary">Suivi des notifications et versions</a>
             <!-- Section 2: In-App Notifications for Android App (Popups on TV & Mobile) -->
             <div class="card" style="margin-top:30px; background:linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(16, 185, 129, 0.1)); border: 1px solid rgba(6, 182, 212, 0.35);">
                 <div style="display:flex; align-items:center; gap:16px;">
@@ -4346,24 +4350,6 @@ function closeEditMessageModal() {
 }
 
 // Reseller Notification Collapse & Dismiss Management
-function initBroadcastCard() {
-    const card = document.getElementById('resellerBroadcastCard');
-    const pill = document.getElementById('broadcastDismissedPill');
-    if (!card) return;
-    const msgId = card.getAttribute('data-msg-id') || '0';
-    if (!msgId || msgId === '0') return;
-
-    const dismissedKey = 'broadcast_dismissed_' + msgId;
-    const collapsedKey = 'broadcast_collapsed_' + msgId;
-
-    if (localStorage.getItem(dismissedKey) === '1') {
-        card.classList.add('is-dismissed');
-        if (pill) pill.style.display = 'flex';
-    } else if (localStorage.getItem(collapsedKey) === '1') {
-        applyBroadcastCollapsed(true);
-    }
-}
-
 function toggleBroadcastCard() {
     const card = document.getElementById('resellerBroadcastCard');
     if (!card) return;
@@ -4415,7 +4401,7 @@ function restoreBroadcastCard() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', initBroadcastCard);
+
 </script>
 
 <?php if ($isLogged && $role === 'admin'):

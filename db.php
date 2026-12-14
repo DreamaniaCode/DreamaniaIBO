@@ -205,6 +205,8 @@ class DB {
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )");
 
+        $pdo->exec("CREATE INDEX IF NOT EXISTS orders_device_history ON orders(mac_address, id)");
+
         // App In-App Notifications table (Popups displayed on TV & Mobile)
         $pdo->exec("CREATE TABLE IF NOT EXISTS app_notifications (
             id {$autoId},
@@ -216,6 +218,15 @@ class DB {
             is_active INT DEFAULT 1,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )");
+
+        $pdo->exec("CREATE TABLE IF NOT EXISTS notification_delivery (
+            notification_id INT NOT NULL REFERENCES app_notifications(id) ON DELETE CASCADE,
+            device_id INT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+            sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            received_at TIMESTAMP NULL,
+            token_hash VARCHAR(64) UNIQUE,
+            PRIMARY KEY(notification_id, device_id)
         )");
 
         // Seed default notification if empty
@@ -534,7 +545,7 @@ class DB {
         return self::getOrCreateDeviceManual($mac, $androidId, $appType, $appVersion);
     }
 
-    public static function getOrCreateDeviceManual(string $mac, string $androidId = '', string $appType = 'tv', string $appVersion = '1.2.7', string $deviceModel = ''): array {
+    public static function getOrCreateDeviceManual(string $mac, string $androidId = '', string $appType = 'tv', string $appVersion = '', string $deviceModel = ''): array {
         $mac = self::normalizeMac($mac);
         $pdo = self::getConnection();
 
@@ -543,6 +554,8 @@ class DB {
         $device = $stmt->fetch();
 
         if ($device) {
+            // Playlist edits are not device check-ins.
+            if ($appVersion === '') return $device;
             $notes = !empty($deviceModel) ? $deviceModel : ($device['notes'] ?? '');
             $up = $pdo->prepare("UPDATE devices SET last_seen = CURRENT_TIMESTAMP, app_type = ?, app_version = ?, notes = ? WHERE id = ?");
             $up->execute([$appType, $appVersion, $notes, $device['id']]);
@@ -1702,6 +1715,23 @@ class DB {
     }
 
     // --- In-App Notifications (Popup alerts in Android App) ---
+
+    public static function notificationToken(int $notification, int $device): ?string {
+        $token = bin2hex(random_bytes(32));
+        $stmt = self::getConnection()->prepare("INSERT INTO notification_delivery
+            (notification_id,device_id,token_hash) VALUES (?,?,?)
+            ON CONFLICT(notification_id,device_id) DO UPDATE SET token_hash=excluded.token_hash
+            WHERE notification_delivery.received_at IS NULL");
+        $stmt->execute([$notification, $device, hash('sha256', $token)]);
+        return $stmt->rowCount() ? $token : null;
+    }
+
+    public static function confirmNotification(string $token): void {
+        if (!preg_match('/^[a-f0-9]{64}$/D', $token)) return;
+        $stmt = self::getConnection()->prepare("UPDATE notification_delivery
+            SET received_at=CURRENT_TIMESTAMP, token_hash=NULL WHERE token_hash=? AND received_at IS NULL");
+        $stmt->execute([hash('sha256', $token)]);
+    }
 
     public static function getActiveInAppNotification(?string $mac = null, ?int $resellerId = null): ?array {
         $pdo = self::getConnection();

@@ -234,6 +234,12 @@ figcaption{margin-top:20px}
 <div class="eyebrow"><?= $t('Lecteur IPTV pour Android','IPTV player for Android', 'مشغّل IPTV لأجهزة أندرويد') ?></div>
 <h1>Dreamania<br><span>Player</span></h1>
 <p class="lead"><?= $t('Vos chaînes en direct, films et séries sur Android TV et Fire TV. Gérez vos playlists M3U et Xtream depuis votre téléphone.', 'Your live TV, films and series on Android TV and Fire TV. Manage M3U and Xtream playlists from your phone.', 'شاهد قنواتك المباشرة وأفلامك ومسلسلاتك على Android TV وFire TV، وأدر قوائم M3U وXtream من هاتفك.') ?></p>
+<?php if ($release === '1.3.0' || version_compare($release, '1.3.0', '<')): ?>
+<aside style="border-inline-start:3px solid #6be3c3;padding:6px 14px;margin:16px 0;line-height:1.5;background:#080f28b8;border-radius:6px">
+<strong style="color:#99f3da"><?= $t('Nouveau sur Android · 1.3.0','New on Android · 1.3.0','جديد على أندرويد · 1.3.0') ?></strong><br>
+<?= $t('Choisissez votre langue et scannez le QR code du groupe WhatsApp dans Réglages. Installez le nouvel APK du site sans désinstaller le lecteur.', 'Choose your language and scan the WhatsApp support QR code in Settings. Install the latest website APK over your current version.', 'اختر لغتك وامسح رمز مجموعة دعم واتساب في الإعدادات. ثبّت ملف APK الجديد من الموقع دون حذف التطبيق الحالي.') ?>
+</aside>
+<?php endif ?>
 <div class="actions">
 <a class="btn primary" href="/download"><span aria-hidden="true">↓</span><?= $t('Télécharger l’APK','Download APK', 'تنزيل ملف APK') ?></a>
 <a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Gérer mes playlists','Manage playlists', 'إدارة قوائم التشغيل') ?> ↗</a>
