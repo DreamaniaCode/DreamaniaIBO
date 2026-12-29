@@ -6,4 +6,4 @@ spider_backup/
 test_*.php
 .env
 data/.env
-
+DreamaniaPlayer-Test-Audio-*.apk*

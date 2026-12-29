@@ -658,7 +658,7 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 }
                 if (empty($badge)) {
                     $badge = match ($type) {
-                        'update' => '🚀 Mise à jour v1.3.0 PRO',
+                        'update' => '🚀 Mise à jour v1.3.2 PRO',
                         'action' => "⚠️ Consignes d'action",
                         'alert'  => '🚨 Alerte Importante',
                         default  => '📢 Annonce Revendeurs'
@@ -2091,7 +2091,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
         <!-- Reseller Latest Message & Update Announcement Banner -->
         <?php if ($latestResellerMessage && ($role === 'reseller' || $activeTab === 'playlists')): ?>
             <?php 
-                $currAppVer = version_compare(ltrim($settings['app_version'] ?? '', 'v'), '1.3.0', '>=') ? ('v' . ltrim($settings['app_version'], 'v') . ' PRO') : 'v1.3.0 PRO';
+                $currAppVer = version_compare(ltrim($settings['app_version'] ?? '', 'v'), '1.3.2', '>=') ? ('v' . ltrim($settings['app_version'], 'v') . ' PRO') : 'v1.3.2 PRO';
                 $currDownloaderCode = $settings['downloader_code'] ?? '7454701';
                 $msgId = (int)($latestResellerMessage['id'] ?? 0);
             ?>
@@ -3447,12 +3447,12 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
 
                         <div class="form-group">
                             <label for="msg_badge"><?= panelText('Badge / En-tête de l\'annonce') ?></label>
-                            <input type="text" id="msg_badge" name="msg_badge" value="🚀 Mise à jour v1.3.0 PRO" required placeholder="<?= panelText('ex: 🚀 Mise à jour v1.3.0 PRO') ?>">
+                            <input type="text" id="msg_badge" name="msg_badge" value="🚀 Mise à jour v1.3.2 PRO" required placeholder="<?= panelText('ex: 🚀 Mise à jour v1.3.2 PRO') ?>">
                         </div>
 
                         <div class="form-group">
                             <label for="msg_title"><?= panelText('Titre de l\'Annonce') ?></label>
-                            <input type="text" id="msg_title" name="msg_title" required placeholder="<?= panelText('ex: Dreamania Player v1.3.0 PRO est disponible !') ?>">
+                            <input type="text" id="msg_title" name="msg_title" required placeholder="<?= panelText('ex: Dreamania Player v1.3.2 PRO est disponible !') ?>">
                         </div>
 
                         <div class="form-group">
@@ -3473,7 +3473,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                                 📋 <?= panelText('Consignes Spécifiques aux Revendeurs ("Faire ceci ou faire cela")') ?>
                                 <small style="display:block; color:var(--muted); font-size:11px;"><?= panelText('Directives pratiques que vos revendeurs doivent appliquer (ex: Inviter les clients à installer la v1.3.0...)') ?></small>
                             </label>
-                            <textarea id="msg_action_notes" name="msg_action_notes" rows="4" placeholder="• Prévenez vos clients d'installer la mise à jour v1.3.0 PRO via Downloader (code 7454701).&#10;• Rechargez vos crédits dans votre espace pour activer de nouveaux comptes."></textarea>
+                            <textarea id="msg_action_notes" name="msg_action_notes" rows="4" placeholder="• Prévenez vos clients d'installer la mise à jour v1.3.2 PRO via Downloader (code 7454701).&#10;• Rechargez vos crédits dans votre espace pour activer de nouveaux comptes."></textarea>
                         </div>
 
                         <div class="form-group" style="display:flex; align-items:center; gap:10px;">
@@ -3665,7 +3665,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                             <label for="notif_type"><?= panelText('Type d\'Alerte') ?></label>
                             <select id="notif_type" name="notif_type">
                                 <option value="info">📢 <?= panelText('Information Générale') ?></option>
-                                <option value="update">🚀 <?= panelText('Nouveauté & Mise à Jour (v1.3.0 PRO)') ?></option>
+                                <option value="update">🚀 <?= panelText('Nouveauté & Mise à Jour (v1.3.2 PRO)') ?></option>
                                 <option value="alert">⚠️ <?= panelText('Alerte & Maintenance Serveur') ?></option>
                                 <option value="promo">💎 <?= panelText('Offre & Renouvellement') ?></option>
                             </select>
@@ -3673,7 +3673,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
 
                         <div class="form-group">
                             <label for="notif_title"><?= panelText('Titre de la Notification') ?></label>
-                            <input type="text" id="notif_title" name="notif_title" required placeholder="<?= panelText('ex: Mise à jour v1.3.0 PRO disponible !') ?>">
+                            <input type="text" id="notif_title" name="notif_title" required placeholder="<?= panelText('ex: Mise à jour v1.3.2 PRO disponible !') ?>">
                         </div>
 
                         <div class="form-group">
@@ -3945,8 +3945,8 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                             <input type="text" id="app_name" name="app_name" value="<?= htmlspecialchars($settings['app_name'] ?? 'Dreamania Player') ?>" required>
                         </div>
                         <div class="form-group">
-                            <label for="app_version"><?= panelText('Version Active de l\'Application (ex: 1.3.0)') ?></label>
-                            <input type="text" id="app_version" name="app_version" value="<?= htmlspecialchars(version_compare($settings['app_version'] ?? '', '1.3.0', '>=') ? $settings['app_version'] : '1.3.0') ?>" placeholder="1.3.0">
+                            <label for="app_version"><?= panelText('Version Active de l\'Application (ex: 1.3.2)') ?></label>
+                            <input type="text" id="app_version" name="app_version" value="<?= htmlspecialchars(version_compare($settings['app_version'] ?? '', '1.3.2', '>=') ? $settings['app_version'] : '1.3.2') ?>" placeholder="1.3.2">
                             <small style="color:var(--muted); font-size:11.5px; display:block; margin-top:4px;">
                                 <?= panelText('Version officielle diffusée sur le portail revendeur, le bouton de téléchargement et l\'accueil.') ?>
                             </small>
@@ -4092,7 +4092,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                     <div style="background:rgba(139,92,246,0.12); border:1px solid rgba(139,92,246,0.35); border-radius:12px; padding:14px;">
                         <div style="font-size:11px; text-transform:uppercase; color:#c4b5fd; font-weight:800;"><?= panelText('Version Active Enregistrée') ?></div>
                         <div style="font-size:20px; font-weight:800; color:#fff; margin-top:4px;">
-                            v<?= htmlspecialchars(version_compare($settings['app_version'] ?? '', '1.3.0', '>=') ? $settings['app_version'] : '1.3.0') ?> PRO
+                            v<?= htmlspecialchars(version_compare($settings['app_version'] ?? '', '1.3.2', '>=') ? $settings['app_version'] : '1.3.2') ?> PRO
                         </div>
                     </div>
                     <div style="background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); border-radius:12px; padding:14px;">
@@ -4135,7 +4135,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                     <div class="grid-2">
                         <div class="form-group">
                             <label for="apk_version"><?= panelText('Numéro de Version de la Mise à Jour *') ?></label>
-                            <input type="text" id="apk_version" name="apk_version" value="<?= htmlspecialchars(version_compare($settings['app_version'] ?? '', '1.3.0', '>=') ? $settings['app_version'] : '1.3.0') ?>" required placeholder="<?= panelText('ex: 1.3.0 ou 1.3.1') ?>">
+                            <input type="text" id="apk_version" name="apk_version" value="<?= htmlspecialchars(version_compare($settings['app_version'] ?? '', '1.3.2', '>=') ? $settings['app_version'] : '1.3.2') ?>" required placeholder="<?= panelText('ex: 1.3.2 ou 1.3.3') ?>">
                             <small style="color:var(--muted); font-size:11.5px; display:block; margin-top:4px;">
                                 <?= panelText('Cette version sera immédiatement enregistrée et diffusée aux revendeurs et clients.') ?>
                             </small>
@@ -4342,7 +4342,7 @@ function updateDefaultBadge(type) {
     const badgeInput = document.getElementById('msg_badge');
     if (!badgeInput) return;
     switch(type) {
-        case 'update': badgeInput.value = '🚀 Mise à jour v1.3.0 PRO'; break;
+        case 'update': badgeInput.value = '🚀 Mise à jour v1.3.2 PRO'; break;
         case 'action': badgeInput.value = '⚠️ Consignes d\'action'; break;
         case 'alert':  badgeInput.value = '🚨 Alerte Importante'; break;
         default:       badgeInput.value = '📢 Annonce Revendeurs'; break;

@@ -320,7 +320,7 @@ function handleGitPull(): void {
         @opcache_reset();
     }
     // Auto-update app_version setting to latest release
-    if (version_compare(DB::getSetting('app_version', '0'), '1.3.0', '<')) DB::setSetting('app_version', '1.3.0');
+    if (version_compare(DB::getSetting('app_version', '0'), '1.3.2', '<')) DB::setSetting('app_version', '1.3.2');
 
     echo json_encode([
         'status' => true,
@@ -496,7 +496,7 @@ function handleAuthenticate(): void {
         'theme'                => $settings['theme'] ?? 'default',
         'qr_url'               => $settings['qr_url'] ?: "{$baseUrl}/qr.php?text=",
         'subtitle_url'         => $settings['subtitle_url'] ?: $baseUrl,
-        'app_version'          => !empty($settings['app_version']) && version_compare($settings['app_version'], '1.3.0', '>=') ? $settings['app_version'] : '1.3.0',
+        'app_version'          => !empty($settings['app_version']) && version_compare($settings['app_version'], '1.3.2', '>=') ? $settings['app_version'] : '1.3.2',
         'apk_link'             => !empty($settings['apk_link']) ? $settings['apk_link'] : "https://dm.lumineasy.com/download",
         'portals'              => $portals,
         'urls'                 => $urls,

@@ -18,8 +18,8 @@ if ($uri === '/landing.html') {
     exit;
 }
 
-if (strtolower(rtrim($uri, '/')) === '/audio') {
-    header('Location: /DreamaniaPlayer-Test-Audio-1.3.2.apk', true, 302);
+if (preg_match('~^/(audio/?|DreamaniaPlayer-Test-Audio-1\.3\.[12]\.apk)$~i', $uri)) {
+    header('Location: /download', true, 302);
     exit;
 }
 

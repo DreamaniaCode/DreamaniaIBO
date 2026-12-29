@@ -16,9 +16,9 @@ $paymentConfig = method_exists('DB', 'getPaymentConfig') ? DB::getPaymentConfig(
     'rib_swift'        => DB::getSetting('rib_swift', 'CIHMMAMC'),
 ];
 $downloaderCode = $pricing['downloader_code'] ?? '7454701';
-$rawVersion = DB::getSetting('app_version', '1.3.0');
+$rawVersion = DB::getSetting('app_version', '1.3.2');
 $release = ltrim($rawVersion, 'vV');
-$appVersion = 'v' . (version_compare($release, '1.3.0', '>=') ? $release : '1.3.0') . ' PRO';
+$appVersion = 'v' . (version_compare($release, '1.3.2', '>=') ? $release : '1.3.2') . ' PRO';
 $officialDomain = 'https://dm.lumineasy.com';
 
 $c1y_dh = (int)($pricing['client_1y_dh'] ?? 50);
@@ -234,10 +234,10 @@ figcaption{margin-top:20px}
 <div class="eyebrow"><?= $t('Lecteur IPTV pour Android','IPTV player for Android', 'مشغّل IPTV لأجهزة أندرويد') ?></div>
 <h1>Dreamania<br><span>Player</span></h1>
 <p class="lead"><?= $t('Vos chaînes en direct, films et séries sur Android TV et Fire TV. Gérez vos playlists M3U et Xtream depuis votre téléphone.', 'Your live TV, films and series on Android TV and Fire TV. Manage M3U and Xtream playlists from your phone.', 'شاهد قنواتك المباشرة وأفلامك ومسلسلاتك على Android TV وFire TV، وأدر قوائم M3U وXtream من هاتفك.') ?></p>
-<?php if ($release === '1.3.0' || version_compare($release, '1.3.0', '<')): ?>
+<?php if ($release === '1.3.2' || version_compare($release, '1.3.2', '<')): ?>
 <aside style="border-inline-start:3px solid #6be3c3;padding:6px 14px;margin:16px 0;line-height:1.5;background:#080f28b8;border-radius:6px">
-<strong style="color:#99f3da"><?= $t('Nouveau sur Android · 1.3.0','New on Android · 1.3.0','جديد على أندرويد · 1.3.0') ?></strong><br>
-<?= $t('Choisissez votre langue et scannez le QR code du groupe WhatsApp dans Réglages. Installez le nouvel APK du site sans désinstaller le lecteur.', 'Choose your language and scan the WhatsApp support QR code in Settings. Install the latest website APK over your current version.', 'اختر لغتك وامسح رمز مجموعة دعم واتساب في الإعدادات. ثبّت ملف APK الجديد من الموقع دون حذف التطبيق الحالي.') ?>
+<strong style="color:#99f3da"><?= $t('Nouveau sur Android · 1.3.2','New on Android · 1.3.2','جديد على أندرويد · 1.3.2') ?></strong><br>
+<?= $t('Le nouveau décodeur audio corrige le son sur certaines chaînes Android TV. Installez la mise à jour sans désinstaller le lecteur.', 'The new audio decoder restores sound on some Android TV channels. Install the update over your current version.', 'يعالج مفكّك الصوت الجديد مشكلة غياب الصوت في بعض قنوات Android TV. ثبّت التحديث دون حذف التطبيق الحالي.') ?>
 </aside>
 <?php endif ?>
 <div class="actions">
@@ -246,8 +246,6 @@ figcaption{margin-top:20px}
 </div>
 <small><?= $esc($appVersion) ?> · Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>" aria-label="<?= $t('Copier le code','Copy code', 'نسخ الرمز') ?> <?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button></small>
 <aside style="margin-top:20px">
-<a class="btn" href="/DreamaniaPlayer-Test-Audio-1.3.2.apk" download><span aria-hidden="true">↓</span> Test Audio 1.3.2 · APK</a>
-<p><?= $t('Pour les chaînes sans son sur Android TV. Cette version de test remplace la version installée.', 'For channels without sound on Android TV. This test build replaces the installed version.', 'لتجربة القنوات بدون صوت على Android TV. تحل هذه النسخة التجريبية محل النسخة المثبتة.') ?></p>
 <small><?= $t('Lien direct sans code', 'Direct link without a code', 'رابط مباشر بدون رمز') ?> · <a href="/audio" dir="ltr">dm.lumineasy.com/audio</a></small>
 </aside>
 </div>
