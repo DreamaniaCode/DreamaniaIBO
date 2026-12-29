@@ -19,7 +19,7 @@ if ($uri === '/landing.html') {
 }
 
 if (strtolower(rtrim($uri, '/')) === '/audio') {
-    header('Location: /DreamaniaPlayer-Test-Audio-1.3.1.apk', true, 302);
+    header('Location: /DreamaniaPlayer-Test-Audio-1.3.2.apk', true, 302);
     exit;
 }
 

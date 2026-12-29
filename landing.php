@@ -246,7 +246,7 @@ figcaption{margin-top:20px}
 </div>
 <small><?= $esc($appVersion) ?> · Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>" aria-label="<?= $t('Copier le code','Copy code', 'نسخ الرمز') ?> <?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button></small>
 <aside style="margin-top:20px">
-<a class="btn" href="/DreamaniaPlayer-Test-Audio-1.3.1.apk" download><span aria-hidden="true">↓</span> Test Audio 1.3.1 · APK</a>
+<a class="btn" href="/DreamaniaPlayer-Test-Audio-1.3.2.apk" download><span aria-hidden="true">↓</span> Test Audio 1.3.2 · APK</a>
 <p><?= $t('Pour les chaînes sans son sur Android TV. Cette version de test remplace la version installée.', 'For channels without sound on Android TV. This test build replaces the installed version.', 'لتجربة القنوات بدون صوت على Android TV. تحل هذه النسخة التجريبية محل النسخة المثبتة.') ?></p>
 <small><?= $t('Lien direct sans code', 'Direct link without a code', 'رابط مباشر بدون رمز') ?> · <a href="/audio" dir="ltr">dm.lumineasy.com/audio</a></small>
 </aside>
