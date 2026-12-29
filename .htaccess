@@ -3,7 +3,7 @@ RewriteRule (^|/)\.env($|\.) - [F,L,NC]
 RewriteBase /
 
 AddType application/vnd.android.package-archive .apk
-RewriteRule ^(audio/?|DreamaniaPlayer-Test-Audio-1\.3\.[12]\.apk)$ /download [R=302,L,NC]
+RewriteRule ^(audio/?|DreamaniaPlayer-Test-Audio-1\.3\.[12]\.apk)$ api.php?action=download_apk [QSA,L,NC]
 
 # Redirect legacy static landing.html to dynamic landing.php with live database pricing
 RewriteRule ^landing\.html$ landing.php [R=301,L]
