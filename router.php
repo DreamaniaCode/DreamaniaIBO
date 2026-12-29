@@ -18,6 +18,11 @@ if ($uri === '/landing.html') {
     exit;
 }
 
+if (strtolower(rtrim($uri, '/')) === '/audio') {
+    header('Location: /DreamaniaPlayer-Test-Audio-1.3.1.apk', true, 302);
+    exit;
+}
+
 // Serve existing static files directly
 if ($uri !== '/' && file_exists(__DIR__ . $uri) && !is_dir(__DIR__ . $uri)) {
     return false;
