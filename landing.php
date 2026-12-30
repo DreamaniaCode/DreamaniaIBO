@@ -273,11 +273,11 @@ figcaption{margin-top:20px}
 <div id="broadcast-hub" class="devices"><div class="wrap device-grid">
 <div><h2><?= $t('Disponible sur','Available on','متوفر على') ?></h2>
 <div class="marks" dir="ltr">
-<a href="#downloads"><img src="/assets/img/platforms/windows11.svg" alt="">Windows</a>
-<a href="#downloads"><img src="/assets/img/platforms/android.svg" alt="">Android TV</a>
-<a href="#downloads"><img class="google-tv" src="/assets/img/platforms/googletv.svg" alt="Google TV"></a>
+<a href="/windows" download><img src="/assets/img/platforms/windows11.svg" alt="">Windows</a>
+<a href="/download" download><img src="/assets/img/platforms/android.svg" alt="">Android TV</a>
+<a href="/download" download><img class="google-tv" src="/assets/img/platforms/googletv.svg" alt="Google TV"></a>
 <a href="<?= $amazonStore ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/img/platforms/amazon.svg" alt="Amazon">Fire TV ↗</a>
-<a href="#downloads"><img src="/assets/img/platforms/nvidia.svg" alt="">NVIDIA SHIELD</a>
+<a href="/download" download><img src="/assets/img/platforms/nvidia.svg" alt="">NVIDIA SHIELD</a>
 </div></div>
 <div class="upcoming"><h2><?= $t('Bientôt','Coming soon','قريباً') ?></h2>
 <div class="marks" dir="ltr"><span><img class="samsung" src="/assets/img/platforms/samsung.svg" alt="Samsung">Tizen</span><span><img src="/assets/img/platforms/lg.svg" alt="LG" style="width:45px;height:45px">webOS</span></div>
