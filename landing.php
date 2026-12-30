@@ -237,7 +237,7 @@ figcaption{margin-top:20px}
 <h1>Dreamania <span>Player</span></h1>
 <p class="lead"><?= $t('Retrouvez vos chaînes, films et séries sur PC ou télévision avec vos listes M3U et Xtream.', 'Watch your channels, movies and series on PC or TV with your M3U and Xtream playlists.', 'شاهد قنواتك وأفلامك ومسلسلاتك على الكمبيوتر أو التلفاز باستخدام قوائم M3U وXtream.') ?></p>
 <div class="downloads" id="downloads">
-<a href="/windows" class="platform">
+<a href="/downloads/DreamaniaPlayer-1.3.4-Setup-x64.exe" download class="platform">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3l9-1v9H1zm11-1L23 0v11H12zM1 13h9v9l-9-1zm11 0h11v11l-11-2z"/></svg>
 <span><b><?= $t('Télécharger pour Windows','Download for Windows','تنزيل لنظام Windows') ?></b><small>10 / 11 · x64 · EXE · 1.3.4 · <?= $t('Gratuit','Free','مجاني') ?></small></span><strong>↓</strong></a>
 <a href="/download" class="platform">
