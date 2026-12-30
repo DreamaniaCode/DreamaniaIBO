@@ -207,30 +207,8 @@ function handleDownloadApk(): void {
         exit;
     }
 
-    // Clear output buffers
-    while (ob_get_level()) {
-        ob_end_clean();
-    }
-
-    $size = filesize($apkPath);
-    header('Content-Description: File Transfer');
-    header('Content-Type: application/vnd.android.package-archive');
-    header('Content-Disposition: attachment; filename="DreamaniaPlayer.apk"');
-    header('Content-Transfer-Encoding: binary');
-    header('Expires: 0');
-    header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-    header('Pragma: public');
-    header('Content-Length: ' . $size);
-
-    $fp = fopen($apkPath, 'rb');
-    if ($fp) {
-        while (!feof($fp)) {
-            echo fread($fp, 1024 * 64);
-            flush();
-        }
-        fclose($fp);
-    }
-    exit;
+    require_once __DIR__.'/transfers.php';
+    serveInstaller($apkPath, 'android');
 }
 
 /**

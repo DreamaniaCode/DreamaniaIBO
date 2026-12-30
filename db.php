@@ -108,6 +108,12 @@ class DB {
             body TEXT NOT NULL, published INTEGER NOT NULL, updated_at VARCHAR(30) NOT NULL
         )");
 
+        $pdo->exec("CREATE TABLE IF NOT EXISTS download_totals (
+            day_key VARCHAR(10) NOT NULL, platform VARCHAR(12) NOT NULL,
+            source_link VARCHAR(24) NOT NULL, transfers BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY(day_key, platform, source_link)
+        )");
+
         // Settings table
         $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
             key VARCHAR(100) PRIMARY KEY,

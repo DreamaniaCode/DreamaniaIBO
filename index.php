@@ -766,7 +766,7 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 // Fetch Data for Display
 $activeTab = $_GET['tab'] ?? 'playlists';
-if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages', 'tracking', 'blog'])) {
+if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages', 'tracking', 'blog', 'downloads'])) {
     $activeTab = 'playlists';
 }
 
@@ -2232,12 +2232,20 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                 <a href="?tab=messages" class="tab-link <?= $activeTab === 'messages' ? 'active' : '' ?>" style="border-color: rgba(139, 92, 246, 0.45);"><?= panelText('Messages Revendeurs') ?></a>
                 <a href="?tab=dns" class="tab-link <?= $activeTab === 'dns' ? 'active' : '' ?>"><?= panelText('DNS Portals') ?></a>
                 <a href="?tab=lines" class="tab-link <?= $activeTab === 'lines' ? 'active' : '' ?>">📈 <?= panelText('Used Lines') ?></a>
+                <a href="?tab=downloads" class="tab-link <?= $activeTab === 'downloads' ? 'active' : '' ?>"><?= ['fr'=>'Téléchargements','ar'=>'التنزيلات','en'=>'Downloads'][$panelLang] ?? 'Downloads' ?></a>
                 <a href="?tab=blog" class="tab-link <?= $activeTab === 'blog' ? 'active' : '' ?>">Blog</a>
                 <a href="?tab=settings" class="tab-link <?= $activeTab === 'settings' ? 'active' : '' ?>"><?= panelText('Settings & Pricing') ?></a>
             <?php endif; ?>
         </nav></details>
         <?php if ($showAccounts): ?>
         <h1 class="overview"><?= ['fr'=>'Tableau de bord','ar'=>'لوحة التحكم','en'=>'Dashboard'][$panelLang] ?? 'Dashboard' ?></h1>
+        <?php if ($role === 'admin'): ?>
+        <?php
+        $dailyTotal=$pdo->prepare('SELECT COALESCE(SUM(transfers),0) FROM download_totals WHERE day_key=?');
+        $dailyTotal->execute([(new DateTimeImmutable('now',new DateTimeZone('Africa/Casablanca')))->format('Y-m-d')]);
+        ?>
+        <a href="?tab=downloads" class="btn btn-secondary" style="margin-bottom:16px">↓ <?= ['fr'=>'Téléchargements du jour','ar'=>'تنزيلات اليوم','en'=>'Downloads today'][$panelLang] ?? 'Downloads today' ?> · <?= (int)$dailyTotal->fetchColumn() ?> ↗</a>
+        <?php endif ?>
         <!-- Stats Bar -->
         <?php $devCounts = $pagedDevices['counts']; ?>
         <div class="stats-grid">
@@ -2295,7 +2303,9 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
 
 
         <?php if ($role === 'admin') require __DIR__ . '/admin-activations.php'; ?>
-        <?php if ($activeTab === 'blog' && $role === 'admin'): ?>
+        <?php if ($activeTab === 'downloads' && $role === 'admin'): ?>
+            <?php require __DIR__.'/admin-downloads.php'; ?>
+        <?php elseif ($activeTab === 'blog' && $role === 'admin'): ?>
             <?php require __DIR__.'/admin-blog.php'; ?>
         <?php elseif ($activeTab === 'tracking' && $role === 'admin'): ?>
             <?php require __DIR__ . '/admin-tracking.php'; ?>

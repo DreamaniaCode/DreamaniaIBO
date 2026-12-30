@@ -3,7 +3,7 @@ RewriteRule (^|/)\.env($|\.) - [F,L,NC]
 RewriteBase /
 RewriteRule ^(blog(/[-a-z0-9]+)?/?|sitemap[.]xml)$ journal.php [L]
 AddType application/octet-stream .exe
-RewriteRule ^windows/?$ https://dm.lumineasy.com/downloads/DreamaniaPlayer-1.3.4-Setup-x64.exe [R=302,L,NC]
+RewriteRule ^(windows/?|downloads/DreamaniaPlayer-1[.]3[.]4-Setup-x64[.]exe)$ windows-download.php [END,NC]
 
 AddType application/vnd.android.package-archive .apk
 RewriteRule ^(audio/?|DreamaniaPlayer-Test-Audio-1\.3\.[12]\.apk)$ api.php?action=download_apk [QSA,L,NC]

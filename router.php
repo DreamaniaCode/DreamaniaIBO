@@ -13,8 +13,13 @@ if ($uri === '/sitemap.xml' || preg_match('~^/blog(?:/[-a-z0-9]+)?/?$~', $uri)) 
     exit;
 }
 
-if (rtrim($uri, '/') === '/windows') {
-    header('Location: /downloads/DreamaniaPlayer-1.3.4-Setup-x64.exe', true, 302);
+if (preg_match('~^/(windows/?|downloads/DreamaniaPlayer-1[.]3[.]4-Setup-x64[.]exe)$~i',$uri)) {
+    require __DIR__.'/windows-download.php';
+    exit;
+}
+if (preg_match('~^/(download|app[.]apk|DreamaniaPlayer[.]apk|DreamaniaIBOPro[.]apk|7454701)/?$~',$uri)) {
+    $_GET['action']='download_apk';
+    require __DIR__.'/api.php';
     exit;
 }
 
@@ -29,7 +34,8 @@ if ($uri === '/landing.html') {
 }
 
 if (preg_match('~^/(audio/?|DreamaniaPlayer-Test-Audio-1\.3\.[12]\.apk)$~i', $uri)) {
-    header('Location: /download', true, 302);
+    $_GET['action']='download_apk';
+    require __DIR__.'/api.php';
     exit;
 }
 
