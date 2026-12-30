@@ -18,3 +18,18 @@ header .brand img{width:44px;height:44px;border-radius:12px}
 .pcHelp summary{font-size:20px;cursor:pointer;font-weight:700}
 @media(max-width:960px){.hero .split{grid-template-columns:minmax(0,1fr)}.downloads{max-width:none}header .links{display:none}}
 @media(max-width:560px){header nav.wrap{gap:10px;justify-content:center;flex-wrap:wrap}.platform{padding:14px;gap:10px}.platform b{font-size:15px}.hero .lead{font-size:16px}.hero h1{font-size:44px}.hero .eyebrow{letter-spacing:1px}}
+
+.platform img{flex:none}.platform.amazon-link{background:#1b2436;border-color:#82603a}
+.amazon-link strong{color:#ffb14e}
+#downloads{scroll-margin-top:105px}
+.devices{background:#0c1528;border-block:1px solid #26354d}
+.devices .device-grid{display:grid;grid-template-columns:5fr 2fr;gap:24px;padding-block:26px}
+.devices h2{font-size:15px;letter-spacing:0;color:#72ebdb;margin:0 0 12px}
+.upcoming h2{color:#ffbe70}
+.marks{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.marks a,.marks span{display:flex;align-items:center;gap:7px;color:#f6f8ff;font-size:15px;font-weight:650;min-height:44px}
+.marks a:hover{color:#72ebdb}.marks img{width:29px;height:29px;object-fit:contain}
+.marks .google-tv{width:116px}.marks .samsung{width:76px;height:28px;object-fit:cover}
+.upcoming{border-inline-start:1px solid #354765;padding-inline-start:22px}
+@media(max-width:1120px){.devices .device-grid{grid-template-columns:1fr;gap:16px}.upcoming{border:0;border-top:1px solid #354765;padding:16px 0 0}}
+@media(max-width:600px){.marks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.marks a,.marks span{font-size:13px}.marks .samsung{width:68px}}

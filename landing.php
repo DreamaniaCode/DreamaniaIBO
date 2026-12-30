@@ -20,6 +20,7 @@ $rawVersion = DB::getSetting('app_version', '1.3.2');
 $release = ltrim($rawVersion, 'vV');
 $appVersion = 'v' . (version_compare($release, '1.3.2', '>=') ? $release : '1.3.2') . ' PRO';
 $officialDomain = 'https://dm.lumineasy.com';
+$amazonStore = 'https://www.amazon.com/gp/product/B0HVW2JK3B';
 
 $c1y_dh = (int)($pricing['client_1y_dh'] ?? 50);
 $c1y_eur = (int)($pricing['client_1y_eur'] ?? 5);
@@ -212,7 +213,7 @@ figcaption{margin-top:20px}
 }
 </style>
 <link rel="stylesheet" href="/assets/public-language.css">
-<link rel="stylesheet" href="/assets/css/home-134.css">
+<link rel="stylesheet" href="/assets/css/home-134.css?v=platforms">
 </head>
 <body>
 <header>
@@ -241,8 +242,11 @@ figcaption{margin-top:20px}
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3l9-1v9H1zm11-1L23 0v11H12zM1 13h9v9l-9-1zm11 0h11v11l-11-2z"/></svg>
 <span><b><?= $t('Télécharger pour Windows','Download for Windows','تنزيل لنظام Windows') ?></b><small>10 / 11 · x64 · EXE · 1.3.4 · <?= $t('Gratuit','Free','مجاني') ?></small></span><strong>↓</strong></a>
 <a href="/download" class="platform">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 4h20v14H2zM8 21h8"/></svg>
-<span><b>Android TV / Fire TV</b><small><?= $t('Télécharger','Download','تنزيل') ?> APK · <?= $esc($appVersion) ?></small></span><strong>↓</strong></a>
+<img src="/assets/img/platforms/android.svg" width="31" height="31" alt="">
+<span><b dir="ltr">Android TV / Google TV</b><small><?= $t('Télécharger','Download','تنزيل') ?> APK · <?= $esc($appVersion) ?></small></span><strong>↓</strong></a>
+<a href="<?= $amazonStore ?>" class="platform amazon-link" target="_blank" rel="noopener noreferrer">
+<img src="/assets/img/platforms/amazon.svg" width="31" height="31" alt="">
+<span><b dir="ltr">Amazon Fire TV</b><small><?= $t('Voir sur Amazon Appstore','View on Amazon Appstore','عرض على متجر أمازون') ?></small></span><strong>↗</strong></a>
 </div>
 <div class="codeLine">Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button> · <a href="/device.php?lang=<?= $lang ?>"><?= $t('Gérer mes playlists TV','Manage TV playlists','إدارة قوائم التلفاز') ?></a></div>
 </div>
@@ -266,7 +270,18 @@ figcaption{margin-top:20px}
 <a class="shortcut" href="#pricing"><strong><?= $t('Activer mon appareil','Activate my device', 'تفعيل جهازي') ?><b>↓</b></strong><span><?= $t('Choisir une licence annuelle ou à vie','Choose a yearly or lifetime license', 'اختر ترخيصًا سنويًا أو مدى الحياة') ?></span></a>
 <a class="shortcut" href="#setup"><strong><?= $t('Guide d’installation','Installation guide', 'دليل التثبيت') ?><b>↓</b></strong><span><?= $t('Installer le lecteur avec Downloader','Install the player with Downloader', 'ثبّت المشغّل باستخدام Downloader') ?></span></a>
 </div>
-<div class="strip" id="broadcast-hub"><div class="wrap"><strong>Android TV</strong><strong>Google TV</strong><strong>Fire TV Stick</strong><strong>NVIDIA SHIELD</strong></div></div>
+<div id="broadcast-hub" class="devices"><div class="wrap device-grid">
+<div><h2><?= $t('Disponible sur','Available on','متوفر على') ?></h2>
+<div class="marks" dir="ltr">
+<a href="#downloads"><img src="/assets/img/platforms/windows11.svg" alt="">Windows</a>
+<a href="#downloads"><img src="/assets/img/platforms/android.svg" alt="">Android TV</a>
+<a href="#downloads"><img class="google-tv" src="/assets/img/platforms/googletv.svg" alt="Google TV"></a>
+<a href="<?= $amazonStore ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/img/platforms/amazon.svg" alt="Amazon">Fire TV ↗</a>
+<a href="#downloads"><img src="/assets/img/platforms/nvidia.svg" alt="">NVIDIA SHIELD</a>
+</div></div>
+<div class="upcoming"><h2><?= $t('Bientôt','Coming soon','قريباً') ?></h2>
+<div class="marks" dir="ltr"><span><img class="samsung" src="/assets/img/platforms/samsung.svg" alt="Samsung">Tizen</span><span><img src="/assets/img/platforms/lg.svg" alt="LG" style="width:45px;height:45px">webOS</span></div>
+</div></div></div>
 <section class="wrap" id="setup">
 <details class="pcHelp"><summary><?= $t('Installer sur Windows','Install on Windows','التثبيت على Windows') ?></summary>
 <p><?= $t('Ouvrez le fichier EXE, cliquez sur Installer, puis sur Ouvrir Dreamania. Dans Mes playlists, ajoutez votre liste M3U ou votre compte Xtream. La version PC est gratuite, sans activation. Le programme n’est pas signé numériquement.', 'Run the EXE, install and open Dreamania. Add your M3U list or Xtream account in My playlists. The PC version is free with no activation. The installer is unsigned.', 'افتح ملف EXE وثبّت التطبيق ثم أضف قائمة M3U أو حساب Xtream. نسخة الكمبيوتر مجانية ولا تتطلب التفعيل. المثبّت غير موقّع رقمياً.') ?></p></details>
