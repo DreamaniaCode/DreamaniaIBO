@@ -7,6 +7,16 @@ for ($i=0;$i<30;$i++) $days[$today->modify("-$i days")->format('Y-m-d')]=['windo
 $periods=[1=>$dt('Aujourd’hui','Today','اليوم'),7=>$dt('7 jours','7 days','٧ أيام'),30=>$dt('30 jours','30 days','٣٠ يوماً'),0=>$dt('Depuis le début','All time','منذ البداية')];
 $numbers=array_fill_keys(array_keys($periods),['windows'=>0,'android'=>0]);
 $links=[];
+require_once __DIR__.'/platform-links.php';
+$window=match($_GET['window']??''){'1'=>1,'7'=>7,'0'=>0,default=>30};
+$since=$window ? $today->modify('-'.($window-1).' days')->format('Y-m-d') : '';
+$clicks=$sent=array_fill_keys(array_keys(PLATFORM_LINKS),0);
+$query=$pdo->prepare('SELECT placement,SUM(clicks) AS total FROM platform_clicks WHERE day_key>=? GROUP BY placement');
+$query->execute([$since]);
+foreach ($query as $row) {
+    if (isset($clicks[$row['placement']])) $clicks[$row['placement']]=(int)$row['total'];
+}
+arsort($clicks);
 $first=null;
 foreach ($pdo->query('SELECT day_key, platform, source_link, transfers FROM download_totals ORDER BY day_key') as $row) {
     $day=$row['day_key'];
@@ -14,9 +24,13 @@ foreach ($pdo->query('SELECT day_key, platform, source_link, transfers FROM down
     $platform=$row['platform'];
     $count=(int)$row['transfers'];
     $numbers[0][$platform]+=$count;
+    $key=$row['source_link'];
+    if (isset($sent[$key])) {
+        if ($day >= $since) $sent[$key]+=$count;
+        $key=$platform==='windows'?'windows':'download';
+    }
     if (!isset($days[$day])) continue;
     $days[$day][$platform]+=$count;
-    $key=$row['source_link'];
     $links[$key]=($links[$key]??0)+$count;
 }
 foreach ([1,7,30] as $length) {
@@ -39,6 +53,29 @@ $fmt=static fn($n)=>number_format($n,0,',',' ');
 <div class="apk">Android · <?= $fmt($pair['android']) ?></div></div></div>
 <?php endforeach ?>
 </div>
+<div id="platforms" class="card" style="margin-block:18px;scroll-margin-top:90px">
+<h2><?= $dt('Clics par logo','Clicks by logo','النقرات حسب الشعار') ?></h2>
+<nav style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+<?php foreach ($periods as $length=>$label): ?>
+<a class="btn <?= $length===$window?'btn-primary':'btn-secondary' ?>" href="?panel=1&amp;tab=downloads&amp;window=<?= $length ?>#platforms" <?= $length===$window?'aria-current="true"':'' ?>><?= $label ?></a>
+<?php endforeach ?>
+</nav>
+<p><?= $dt('Clics répétés inclus. Les envois complets sont attribués au lien utilisé. Amazon ne communique pas les téléchargements au site.', 'Includes repeat clicks. Full transfers are attributed to the link used. Amazon downloads are unavailable here.', 'تشمل النقرات المتكررة. تُنسب التنزيلات الكاملة للرابط المستخدم. لا تتوفر بيانات تنزيلات أمازون هنا.') ?></p>
+<?php foreach (['logo_','btn_'] as $prefix):
+    $group=array_filter($clicks,static fn($key)=>str_starts_with($key,$prefix),ARRAY_FILTER_USE_KEY);
+    $sum=array_sum($group);
+?>
+<div class="platform-row">
+<strong><?= $prefix==='logo_'?$dt('Logos','Logos','الشعارات'):$dt('Boutons','Buttons','الأزرار') ?> · <?= $fmt($sum) ?></strong>
+<b><?= $dt('Clics','Clicks','النقرات') ?></b><b><?= $dt('Envois','Transfers','التنزيلات') ?></b></div>
+<?php foreach ($group as $key=>$value): ?>
+<div class="platform-row">
+<div><span dir="ltr"><?= PLATFORM_LINKS[$key][0] ?></span>
+<div class="meter"><i style="width:<?= 100*$value/max(1,$sum) ?>%"></i></div></div>
+<strong><?= $fmt($value) ?></strong><span><?= PLATFORM_LINKS[$key][1]===null?'—':$fmt($sent[$key]) ?></span>
+</div>
+<?php endforeach; endforeach ?>
+</div>
 <div class="dl-layout">
 <div class="card">
 <h2><?= $dt('Par jour','Daily totals','حسب اليوم') ?></h2>
@@ -57,6 +94,9 @@ $fmt=static fn($n)=>number_format($n,0,',',' ');
 </div></div>
 </section>
 <style>
+.dl .platform-row{display:grid;grid-template-columns:minmax(0,1fr) 20% 22%;align-items:center;gap:6px;padding:10px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.dl .platform-row>:not(:first-child){text-align:end}
+.dl .platform-row .meter{margin:6px 0 0}
 .dl p{line-height:1.6;margin:12px 0 18px}.dl .stat-value{margin:8px 0}
 .dl .win,.dl .apk{font-size:13px;line-height:1.7}
 .dl .win:before,.dl .apk:before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:6px;border-radius:50%;background:#30bea8}

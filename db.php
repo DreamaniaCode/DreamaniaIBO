@@ -114,6 +114,11 @@ class DB {
             PRIMARY KEY(day_key, platform, source_link)
         )");
 
+        $pdo->exec("CREATE TABLE IF NOT EXISTS platform_clicks (
+            day_key VARCHAR(10) NOT NULL, placement VARCHAR(24) NOT NULL,
+            clicks BIGINT NOT NULL DEFAULT 0, PRIMARY KEY(day_key, placement)
+        )");
+
         // Settings table
         $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
             key VARCHAR(100) PRIMARY KEY,

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/db.php';
+require_once __DIR__.'/platform-links.php';
 
 function recordTransfer(string $platform): void {
     $path = strtolower(trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '', '/'));
@@ -9,6 +10,9 @@ function recordTransfer(string $platform): void {
         'downloads/dreamaniaplayer-1.3.4-setup-x64.exe' => 'exe',
         default => 'other'
     };
+    $placement=$_GET['placement']??null;
+    if (is_string($placement) && (PLATFORM_LINKS[$placement][1]??null)===$platform
+        && in_array($source,['windows','download'],true)) $source=$placement;
     $day = (new DateTimeImmutable('now',new DateTimeZone('Africa/Casablanca')))->format('Y-m-d');
     DB::getConnection()->prepare('INSERT INTO download_totals (day_key,platform,source_link,transfers)
         VALUES (?,?,?,1) ON CONFLICT(day_key,platform,source_link)

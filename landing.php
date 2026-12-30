@@ -238,13 +238,13 @@ figcaption{margin-top:20px}
 <h1>Dreamania <span>Player</span></h1>
 <p class="lead"><?= $t('Retrouvez vos chaînes, films et séries sur PC ou télévision avec vos listes M3U et Xtream.', 'Watch your channels, movies and series on PC or TV with your M3U and Xtream playlists.', 'شاهد قنواتك وأفلامك ومسلسلاتك على الكمبيوتر أو التلفاز باستخدام قوائم M3U وXtream.') ?></p>
 <div class="downloads" id="downloads">
-<a href="/windows" download class="platform">
+<a data-placement="btn_windows" href="/windows?placement=btn_windows" download class="platform">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3l9-1v9H1zm11-1L23 0v11H12zM1 13h9v9l-9-1zm11 0h11v11l-11-2z"/></svg>
 <span><b><?= $t('Télécharger pour Windows','Download for Windows','تنزيل لنظام Windows') ?></b><small>10 / 11 · x64 · EXE · 1.3.4 · <?= $t('Gratuit','Free','مجاني') ?></small></span><strong>↓</strong></a>
-<a href="/download" class="platform">
+<a data-placement="btn_android" href="/download?placement=btn_android" class="platform">
 <img src="/assets/img/platforms/android.svg" width="31" height="31" alt="">
 <span><b dir="ltr">Android TV / Google TV</b><small><?= $t('Télécharger','Download','تنزيل') ?> APK · <?= $esc($appVersion) ?></small></span><strong>↓</strong></a>
-<a href="<?= $amazonStore ?>" class="platform amazon-link" target="_blank" rel="noopener noreferrer">
+<a data-placement="btn_amazon" href="<?= $amazonStore ?>" class="platform amazon-link" target="_blank" rel="noopener noreferrer">
 <img src="/assets/img/platforms/amazon.svg" width="31" height="31" alt="">
 <span><b dir="ltr">Amazon Fire TV</b><small><?= $t('Voir sur Amazon Appstore','View on Amazon Appstore','عرض على متجر أمازون') ?></small></span><strong>↗</strong></a>
 </div>
@@ -273,11 +273,11 @@ figcaption{margin-top:20px}
 <div id="broadcast-hub" class="devices"><div class="wrap device-grid">
 <div><h2><?= $t('Disponible sur','Available on','متوفر على') ?></h2>
 <div class="marks" dir="ltr">
-<a href="/windows" download><img src="/assets/img/platforms/windows11.svg" alt="">Windows</a>
-<a href="/download" download><img src="/assets/img/platforms/android.svg" alt="">Android TV</a>
-<a href="/download" download><img class="google-tv" src="/assets/img/platforms/googletv.svg" alt="Google TV"></a>
-<a href="<?= $amazonStore ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/img/platforms/amazon.svg" alt="Amazon">Fire TV ↗</a>
-<a href="/download" download><img src="/assets/img/platforms/nvidia.svg" alt="">NVIDIA SHIELD</a>
+<a data-placement="logo_windows" href="/windows?placement=logo_windows" download><img src="/assets/img/platforms/windows11.svg" alt="">Windows</a>
+<a data-placement="logo_android" href="/download?placement=logo_android" download><img src="/assets/img/platforms/android.svg" alt="">Android TV</a>
+<a data-placement="logo_google" href="/download?placement=logo_google" download><img class="google-tv" src="/assets/img/platforms/googletv.svg" alt="Google TV"></a>
+<a data-placement="logo_amazon" href="<?= $amazonStore ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/img/platforms/amazon.svg" alt="Amazon">Fire TV ↗</a>
+<a data-placement="logo_shield" href="/download?placement=logo_shield" download><img src="/assets/img/platforms/nvidia.svg" alt="">NVIDIA SHIELD</a>
 </div></div>
 <div class="upcoming"><h2><?= $t('Bientôt','Coming soon','قريباً') ?></h2>
 <div class="marks" dir="ltr"><span><img class="samsung" src="/assets/img/platforms/samsung.svg" alt="Samsung">Tizen</span><span><img src="/assets/img/platforms/lg.svg" alt="LG" style="width:45px;height:45px">webOS</span></div>
@@ -369,6 +369,17 @@ choices.forEach((button, index) => {
 document.querySelectorAll('[data-plan]').forEach(button => button.onclick = () => {
     document.getElementById('plan').textContent = button.dataset.plan;
     document.getElementById('payment').showModal();
+});
+document.querySelectorAll('a[data-placement]').forEach(link => {
+    const track = event => {
+        if (!event.isTrusted || event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
+        fetch('/logo-click.php', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(link.dataset.placement), keepalive:true, credentials:'omit'
+        }).catch(() => {});
+    };
+    link.addEventListener('click', track);
+    link.addEventListener('auxclick', track);
 });
 document.querySelectorAll('[data-copy]').forEach(button => button.onclick = async () => {
     try {
