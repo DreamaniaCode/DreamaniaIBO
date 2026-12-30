@@ -103,6 +103,11 @@ class DB {
 
         $autoId = $isPg ? "SERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
 
+        $pdo->exec("CREATE TABLE IF NOT EXISTS player_articles (
+            slug VARCHAR(100) PRIMARY KEY, title TEXT NOT NULL, summary TEXT NOT NULL,
+            body TEXT NOT NULL, published INTEGER NOT NULL, updated_at VARCHAR(30) NOT NULL
+        )");
+
         // Settings table
         $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
             key VARCHAR(100) PRIMARY KEY,
@@ -721,6 +726,10 @@ class DB {
                 break;
             case 'deleted':
                 $where[] = "COALESCE(d.status, 'active') = 'deleted'";
+                break;
+            case 'attention':
+                $where[] = "COALESCE(d.status, 'active') != 'deleted' AND (d.status IN ('expired','blocked') OR (d.expire_date < '2090-01-01' AND d.expire_date < ?))";
+                $params[] = $today;
                 break;
             case 'inactive_all':
                 $where[] = "(COALESCE(d.status, 'active') IN ('blocked', 'deleted', 'expired') OR (d.expire_date < '2090-01-01' AND d.expire_date < ?))";

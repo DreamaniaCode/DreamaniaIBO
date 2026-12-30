@@ -80,7 +80,7 @@ section{border-top:1px solid #425575;margin-top:3rem}nav{display:flex;gap:1rem;f
 exit;
 }
 $canonical = $officialDomain . '/' . ($en ? '' : '?lang='.$lang);
-$title = $t('Dreamania Player – Lecteur IPTV pour Android TV et Fire TV', 'Dreamania Player – IPTV player for Android TV and Fire TV', 'Dreamania Player – مشغّل IPTV لأجهزة Android TV وFire TV');
+$title = $t('Dreamania Player – Lecteur IPTV pour Windows, Android TV et Fire TV', 'Dreamania Player – IPTV player for Windows, Android TV and Fire TV', 'Dreamania Player – مشغّل IPTV لأجهزة Windows وAndroid TV وFire TV');
 $description = $t('Téléchargez Dreamania Player pour Android TV, Google TV et Fire TV. Gérez vos playlists M3U et Xtream, consultez le guide TV et activez votre licence.', 'Download Dreamania Player for Android TV, Google TV and Fire TV. Manage M3U and Xtream playlists, browse the TV guide and activate your license.', 'نزّل Dreamania Player لأجهزة Android TV وGoogle TV وFire TV. أدر قوائم M3U وXtream وتصفّح دليل البرامج وفعّل ترخيصك.');
 $tiles = [
     'live' => [$t('TV en direct','Live TV', 'البث المباشر'), $t('Guide des programmes','Programme guide', 'دليل البرامج'), $t('Parcourez vos chaînes et consultez le guide des programmes.', 'Browse your channels and the programme guide.', 'تصفّح قنواتك واطّلع على دليل البرامج.')],
@@ -212,15 +212,17 @@ figcaption{margin-top:20px}
 }
 </style>
 <link rel="stylesheet" href="/assets/public-language.css">
+<link rel="stylesheet" href="/assets/css/home-134.css">
 </head>
 <body>
 <header>
 <nav class="wrap">
-<a class="brand" href="<?= $canonical ?>"><img src="/assets/img/brand_full.png" width="980" height="370" alt="Dreamania Player"></a>
+<a class="brand" href="<?= $canonical ?>"><img src="/assets/img/player-mark.png" alt=""><b dir="ltr">Dreamania <em>Player</em></b></a>
 <div class="row links">
 <a href="#screenshots"><?= $t('Aperçu','Preview', 'معاينة') ?></a>
 <a href="#setup"><?= $t('Installation','Setup', 'التثبيت') ?></a>
 <a href="#pricing"><?= $t('Tarifs','Pricing', 'الأسعار') ?></a>
+<a href="/blog"><?= $t("Blog","Blog","المدونة") ?></a>
 <a href="#faq"><?= $t('FAQ','FAQ','الأسئلة') ?></a>
 </div>
 <div class="row"><?php languageLinks($lang); ?>
@@ -231,23 +233,18 @@ figcaption{margin-top:20px}
 <section class="hero" id="features">
 <div class="wrap split">
 <div>
-<div class="eyebrow"><?= $t('Lecteur IPTV pour Android','IPTV player for Android', 'مشغّل IPTV لأجهزة أندرويد') ?></div>
-<h1>Dreamania<br><span>Player</span></h1>
-<p class="lead"><?= $t('Vos chaînes en direct, films et séries sur Android TV et Fire TV. Gérez vos playlists M3U et Xtream depuis votre téléphone.', 'Your live TV, films and series on Android TV and Fire TV. Manage M3U and Xtream playlists from your phone.', 'شاهد قنواتك المباشرة وأفلامك ومسلسلاتك على Android TV وFire TV، وأدر قوائم M3U وXtream من هاتفك.') ?></p>
-<?php if ($release === '1.3.2' || version_compare($release, '1.3.2', '<')): ?>
-<aside style="border-inline-start:3px solid #6be3c3;padding:6px 14px;margin:16px 0;line-height:1.5;background:#080f28b8;border-radius:6px">
-<strong style="color:#99f3da"><?= $t('Nouveau sur Android · 1.3.2','New on Android · 1.3.2','جديد على أندرويد · 1.3.2') ?></strong><br>
-<?= $t('Le nouveau décodeur audio corrige le son sur certaines chaînes Android TV. Installez la mise à jour sans désinstaller le lecteur.', 'The new audio decoder restores sound on some Android TV channels. Install the update over your current version.', 'يعالج مفكّك الصوت الجديد مشكلة غياب الصوت في بعض قنوات Android TV. ثبّت التحديث دون حذف التطبيق الحالي.') ?>
-</aside>
-<?php endif ?>
-<div class="actions">
-<a class="btn primary" href="/download"><span aria-hidden="true">↓</span><?= $t('Télécharger l’APK','Download APK', 'تنزيل ملف APK') ?></a>
-<a class="btn" href="/device.php?lang=<?= $lang ?>"><?= $t('Gérer mes playlists','Manage playlists', 'إدارة قوائم التشغيل') ?> ↗</a>
+<div class="eyebrow">Windows &nbsp; / &nbsp; Android TV &nbsp; / &nbsp; Fire TV</div>
+<h1>Dreamania <span>Player</span></h1>
+<p class="lead"><?= $t('Retrouvez vos chaînes, films et séries sur PC ou télévision avec vos listes M3U et Xtream.', 'Watch your channels, movies and series on PC or TV with your M3U and Xtream playlists.', 'شاهد قنواتك وأفلامك ومسلسلاتك على الكمبيوتر أو التلفاز باستخدام قوائم M3U وXtream.') ?></p>
+<div class="downloads" id="downloads">
+<a href="/windows" class="platform">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3l9-1v9H1zm11-1L23 0v11H12zM1 13h9v9l-9-1zm11 0h11v11l-11-2z"/></svg>
+<span><b><?= $t('Télécharger pour Windows','Download for Windows','تنزيل لنظام Windows') ?></b><small>10 / 11 · x64 · EXE · 1.3.4 · <?= $t('Gratuit','Free','مجاني') ?></small></span><strong>↓</strong></a>
+<a href="/download" class="platform">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 4h20v14H2zM8 21h8"/></svg>
+<span><b>Android TV / Fire TV</b><small><?= $t('Télécharger','Download','تنزيل') ?> APK · <?= $esc($appVersion) ?></small></span><strong>↓</strong></a>
 </div>
-<small><?= $esc($appVersion) ?> · Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>" aria-label="<?= $t('Copier le code','Copy code', 'نسخ الرمز') ?> <?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button></small>
-<aside style="margin-top:20px">
-<small><?= $t('Lien direct sans code', 'Direct link without a code', 'رابط مباشر بدون رمز') ?> · <a href="/audio" dir="ltr">dm.lumineasy.com/audio</a></small>
-</aside>
+<div class="codeLine">Downloader <button class="copy" data-copy="<?= $esc($downloaderCode) ?>"><?= $esc($downloaderCode) ?> ⧉</button> · <a href="/device.php?lang=<?= $lang ?>"><?= $t('Gérer mes playlists TV','Manage TV playlists','إدارة قوائم التلفاز') ?></a></div>
 </div>
 <figure id="screenshots" aria-label="<?= $t('Aperçu interactif du menu TV','Interactive TV menu preview', 'معاينة تفاعلية لقائمة التلفزيون') ?>">
 <div class="tv" lang="<?= $lang ?>">
@@ -271,8 +268,10 @@ figcaption{margin-top:20px}
 </div>
 <div class="strip" id="broadcast-hub"><div class="wrap"><strong>Android TV</strong><strong>Google TV</strong><strong>Fire TV Stick</strong><strong>NVIDIA SHIELD</strong></div></div>
 <section class="wrap" id="setup">
+<details class="pcHelp"><summary><?= $t('Installer sur Windows','Install on Windows','التثبيت على Windows') ?></summary>
+<p><?= $t('Ouvrez le fichier EXE, cliquez sur Installer, puis sur Ouvrir Dreamania. Dans Mes playlists, ajoutez votre liste M3U ou votre compte Xtream. La version PC est gratuite, sans activation. Le programme n’est pas signé numériquement.', 'Run the EXE, install and open Dreamania. Add your M3U list or Xtream account in My playlists. The PC version is free with no activation. The installer is unsigned.', 'افتح ملف EXE وثبّت التطبيق ثم أضف قائمة M3U أو حساب Xtream. نسخة الكمبيوتر مجانية ولا تتطلب التفعيل. المثبّت غير موقّع رقمياً.') ?></p></details>
 <div class="eyebrow"><?= $t('Installation','Installation','التثبيت') ?></div>
-<h2><?= $t('De l’installation à la première lecture','From installation to playback', 'من التثبيت إلى المشاهدة') ?></h2>
+<h2><?= $t('Installer sur la télévision','Install on TV', 'التثبيت على التلفاز') ?></h2>
 <div class="grid">
 <article><h3>1. <?= $t('Installez le lecteur','Install the player', 'ثبّت المشغّل') ?></h3><p><?= $t('Dans Downloader sur votre TV, saisissez le code','In Downloader on your TV, enter code', 'افتح تطبيق Downloader على التلفزيون وأدخل الرمز') ?> <strong><?= $esc($downloaderCode) ?></strong> <?= $t('puis ouvrez le fichier APK.','and open the APK file.', 'ثم افتح ملف APK.') ?></p><a href="/download"><?= $t('Téléchargement direct','Direct download', 'تنزيل مباشر') ?></a></article>
 <article><h3>2. <?= $t('Associez votre TV','Pair your TV', 'اربط التلفزيون') ?></h3><p><?= $t('Ouvrez Dreamania Player. Dans le portail, saisissez l’adresse MAC et la clé affichées par le lecteur.', 'Open Dreamania Player. Enter the MAC address and device key shown on your TV in the portal.', 'افتح Dreamania Player وأدخل في البوابة عنوان MAC ومفتاح الجهاز الظاهرين على التلفزيون.') ?></p><a href="/device.php?lang=<?= $lang ?>"><?= $t('Ouvrir le portail','Open device portal', 'فتح بوابة الجهاز') ?></a></article>
@@ -280,7 +279,7 @@ figcaption{margin-top:20px}
 </div></section>
 <section class="wrap" id="pricing">
 <div class="eyebrow"><?= $t('Tarifs','Pricing', 'الأسعار') ?></div>
-<h2><?= $t('Une licence par appareil','One license per device', 'ترخيص واحد لكل جهاز') ?></h2>
+<h2><?= $t('TV · Une licence par appareil','TV · One license per device', 'التلفاز · ترخيص واحد لكل جهاز') ?></h2>
 <div class="grid">
 <p><?= $t('La licence active le lecteur. Les chaînes, les films et les abonnements aux services de diffusion sont à fournir séparément.', 'The license activates the player. You provide your own channels, movies and streaming subscriptions.', 'يُفعّل الترخيص المشغّل فقط. تحتاج إلى توفير قنواتك وأفلامك واشتراكات البث الخاصة بك.') ?></p>
 <?php foreach ([[$t('Un an','One year', 'سنة واحدة'), $c1y_dh, $c1y_eur],[$t('À vie','Lifetime', 'مدى الحياة'), $clife_dh, $clife_eur]] as [$plan,$dh,$eur]): ?>
@@ -294,6 +293,16 @@ figcaption{margin-top:20px}
 <?php endforeach; ?>
 <a href="/index.php?panel=1"><?= $t('Espace revendeur','Reseller portal', 'بوابة الموزّع') ?></a></details>
 </section>
+<section class="wrap" id="blog">
+<div class="eyebrow">Blog</div>
+<h2><?= $t('Guides pratiques','Player guides','أدلة الاستخدام') ?></h2>
+<div class="grid">
+<?php require_once __DIR__.'/articles.php'; foreach (articleList(false,3) as $post): ?>
+<article dir="auto"><h3><a href="/blog/<?= $esc($post['slug']) ?>"><?= $esc($post['title']) ?> ↗</a></h3><p><?= $esc($post['summary']) ?></p></article>
+<?php endforeach ?>
+</div>
+<a class="btn" style="margin-top:20px" href="/blog"><?= $t('Tous les articles','All articles','كل المقالات') ?> →</a>
+</section>
 <section class="wrap" id="faq">
 <h2><?= $t('Questions fréquentes','Frequently asked questions', 'الأسئلة الشائعة') ?></h2>
 <?php foreach ([
@@ -306,6 +315,8 @@ figcaption{margin-top:20px}
 </section>
 </main>
 <footer><div class="wrap"><span>© <?= date('Y') ?> Dreamania Player</span>
+<a href="/blog">Blog</a>
+<a href="/sitemap.xml">Sitemap XML</a>
 <a href="/privacy<?= $en ? '' : '?lang='.$lang.'#'.$lang ?>"><?= $t('Confidentialité','Privacy', 'الخصوصية') ?></a>
 <a href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device', 'جهازي') ?></a>
 <a href="/index.php?panel=1"><?= $t('Administration et revendeurs','Admin and resellers', 'الإدارة والموزّعون') ?></a>

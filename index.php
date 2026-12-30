@@ -157,6 +157,12 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $formType = $_POST['form_type'] ?? '';
 
         try {
+            if ($formType === 'article' && $role === 'admin') {
+                require_once __DIR__.'/articles.php';
+                saveArticle($_POST);
+                header('Location: ?tab=blog&saved=1', true, 303);
+                exit;
+            }
             // 1. Subscription Quick Activations (Trial 7D, 1 Year, Lifetime, Toggle Block)
             if ($formType === 'activate_sub') {
                 $deviceId = (int)($_POST['device_id'] ?? 0);
@@ -760,7 +766,7 @@ if ($isLogged && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 // Fetch Data for Display
 $activeTab = $_GET['tab'] ?? 'playlists';
-if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages', 'tracking'])) {
+if ($role === 'reseller' && in_array($activeTab, ['dns', 'settings', 'resellers', 'lines', 'orders', 'messages', 'tracking', 'blog'])) {
     $activeTab = 'playlists';
 }
 
@@ -777,7 +783,8 @@ if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
 }
 
 $devices = [];
-$playlistCount = $isLogged ? DB::countPlaylists($resellerId) : 0;
+$showAccounts = $isLogged && $activeTab === 'playlists';
+$playlistCount = $showAccounts ? DB::countPlaylists($resellerId) : 0;
 $pagedDevices = [
     'items'            => [],
     'total'            => 0,
@@ -787,7 +794,7 @@ $pagedDevices = [
     'counts'           => ['all' => 0, 'active' => 0, 'trial' => 0, 'expired' => 0, 'blocked' => 0, 'deleted' => 0, 'need_disable' => 0],
     'playlists_by_mac' => [],
 ];
-if ($isLogged) {
+if ($showAccounts) {
     $pagedDevices = DB::getDevicesPaginated([
         'reseller_id'     => $resellerId,
         'status_filter'   => $filterStatus,
@@ -1961,8 +1968,10 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
 @media(max-width:1250px){.navbar .nav-actions{display:none}.navbar .menu-toggle{display:flex}}
 @media(max-width:520px){.navbar .brand>div{display:none}.navbar{padding:10px;gap:6px}.panel-locale button{padding:0 8px}}
 </style>
+<link rel="stylesheet" href="/assets/css/portal-134.css">
+<script defer src="/assets/js/portal-134.js"></script>
 </head>
-<body>
+<body class="<?= $isLogged ? 'workspace' : 'signin' ?>">
 
 <!-- Ambient Living Mesh Orbs -->
 <div class="ambient-mesh">
@@ -1974,7 +1983,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
 <!-- Navbar -->
 <header class="navbar">
     <a href="index.php" class="brand">
-        <img src="assets/img/icon.png" alt="Logo" class="brand-logo-img">
+        <img src="/assets/img/player-mark.png" alt="Logo" class="brand-logo-img">
         <div>
             <span class="brand-name">Dreamania Player</span>
             <span class="brand-badge"><?= panelText('PORTAL') ?></span>
@@ -2058,7 +2067,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
         <!-- Login Card -->
         <div style="max-width: 440px; margin: 40px auto;" class="card">
             <div style="text-align:center; margin-bottom: 24px;">
-                <img src="assets/img/icon.png" style="width: 64px; height: 64px; margin-bottom: 12px;">
+                <img src="/assets/img/player-mark.png" style="width: 64px; height: 64px; margin-bottom: 12px;">
                 <h1 style="font-size: 24px; font-weight: 800;">DREAMANIA <span style="color:var(--accent);">PLAYER</span></h1>
                 <p style="color: var(--muted); font-size: 13px; margin-top: 4px;"><?= panelText('Middleware & Device Control Portal') ?></p>
             </div>
@@ -2200,63 +2209,12 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
             </div>
         <?php endif; ?>
 
-        <!-- Stats Bar -->
-        <?php $devCounts = $pagedDevices['counts']; ?>
-        <div class="stats-grid">
-            <div class="stat-card card-3d">
-                <div class="stat-icon">📺</div>
-                <div>
-                    <div class="stat-label"><?= panelText('Appareils Actifs') ?></div>
-                    <div class="stat-value"><?= $devCounts['active'] ?> <span style="font-size:13px; color:var(--muted); font-weight:600;">/ <?= $devCounts['all'] ?></span></div>
-                </div>
-            </div>
-            <div class="stat-card card-3d">
-                <div class="stat-icon">⚠️</div>
-                <div>
-                    <div class="stat-label"><?= panelText('Expirés & Bloqués') ?></div>
-                    <div class="stat-value" style="color: <?= ($devCounts['expired'] + $devCounts['blocked']) > 0 ? '#f87171' : '#34d399' ?>;">
-                        <?= $devCounts['expired'] + $devCounts['blocked'] ?>
-                    </div>
-                </div>
-            </div>
-            <div class="stat-card card-3d">
-                <div class="stat-icon">📑</div>
-                <div>
-                    <div class="stat-label"><?= panelText('Playlists Liées') ?></div>
-                    <div class="stat-value"><?= $playlistCount ?></div>
-                </div>
-            </div>
-            <?php if ($role === 'admin'): ?>
-                <div class="stat-card card-3d">
-                    <div class="stat-icon">👥</div>
-                    <div>
-                        <div class="stat-label"><?= panelText('Revendeurs') ?></div>
-                        <div class="stat-value"><?= count($resellersList) ?></div>
-                    </div>
-                </div>
-                <div class="stat-card card-3d">
-                    <div class="stat-icon">🗑️</div>
-                    <div>
-                        <div class="stat-label"><?= panelText('Supprimés') ?></div>
-                        <div class="stat-value" style="color:#94a3b8;"><?= $devCounts['deleted'] ?></div>
-                    </div>
-                </div>
-            <?php else: ?>
-                <div class="stat-card card-3d">
-                    <div class="stat-icon">💎</div>
-                    <div>
-                        <div class="stat-label"><?= panelText('Mes Crédits') ?></div>
-                        <div class="stat-value"><?= (int)($_SESSION['reseller_credits'] ?? 0) ?></div>
-                    </div>
-                </div>
-            <?php endif; ?>
-        </div>
-
-        <!-- Navigation Tabs -->
+        <details class="sections" open>
+        <summary>Menu</summary>
         <nav class="tabs-nav">
-            <a href="?tab=playlists" class="tab-link <?= $activeTab === 'playlists' ? 'active' : '' ?>">📋 <?= panelText('Comptes clients') ?></a>
-            <a href="?tab=add_ibo" class="tab-link <?= $activeTab === 'add_ibo' ? 'active' : '' ?>">⚡ <?= panelText('Add Xtream User') ?></a>
-            <a href="?tab=add_m3u" class="tab-link <?= $activeTab === 'add_m3u' ? 'active' : '' ?>">📄 <?= panelText('Add M3U Playlist') ?></a>
+            <a href="?tab=playlists" class="tab-link <?= $activeTab === 'playlists' ? 'active' : '' ?>"><?= panelText('Comptes clients') ?></a>
+            <a href="?tab=add_ibo" class="tab-link <?= $activeTab === 'add_ibo' ? 'active' : '' ?>"><?= panelText('Add Xtream User') ?></a>
+            <a href="?tab=add_m3u" class="tab-link <?= $activeTab === 'add_m3u' ? 'active' : '' ?>"><?= panelText('Add M3U Playlist') ?></a>
             <?php if ($role === 'reseller'): ?>
                 <a href="credits.php" class="tab-link" style="color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08);">
                     💳 <?= panelText('Buy Credits (') ?><?= (int)($_SESSION['reseller_credits'] ?? 0) ?> Cr)
@@ -2270,16 +2228,76 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                         </span>
                 </a>
                 <a href="?tab=tracking" class="tab-link <?= $activeTab === 'tracking' ? 'active' : '' ?>"><?= panelText('Suivi des mises à jour') ?></a>
-                <a href="?tab=resellers" class="tab-link <?= $activeTab === 'resellers' ? 'active' : '' ?>">👥 <?= panelText('Resellers') ?></a>
-                <a href="?tab=messages" class="tab-link <?= $activeTab === 'messages' ? 'active' : '' ?>" style="border-color: rgba(139, 92, 246, 0.45);">📢 <?= panelText('Messages Revendeurs') ?></a>
-                <a href="?tab=dns" class="tab-link <?= $activeTab === 'dns' ? 'active' : '' ?>">🌐 <?= panelText('DNS Portals') ?></a>
+                <a href="?tab=resellers" class="tab-link <?= $activeTab === 'resellers' ? 'active' : '' ?>"><?= panelText('Resellers') ?></a>
+                <a href="?tab=messages" class="tab-link <?= $activeTab === 'messages' ? 'active' : '' ?>" style="border-color: rgba(139, 92, 246, 0.45);"><?= panelText('Messages Revendeurs') ?></a>
+                <a href="?tab=dns" class="tab-link <?= $activeTab === 'dns' ? 'active' : '' ?>"><?= panelText('DNS Portals') ?></a>
                 <a href="?tab=lines" class="tab-link <?= $activeTab === 'lines' ? 'active' : '' ?>">📈 <?= panelText('Used Lines') ?></a>
-                <a href="?tab=settings" class="tab-link <?= $activeTab === 'settings' ? 'active' : '' ?>">⚙️ <?= panelText('Settings & Pricing') ?></a>
+                <a href="?tab=blog" class="tab-link <?= $activeTab === 'blog' ? 'active' : '' ?>">Blog</a>
+                <a href="?tab=settings" class="tab-link <?= $activeTab === 'settings' ? 'active' : '' ?>"><?= panelText('Settings & Pricing') ?></a>
             <?php endif; ?>
-        </nav>
+        </nav></details>
+        <?php if ($showAccounts): ?>
+        <h1 class="overview"><?= ['fr'=>'Tableau de bord','ar'=>'لوحة التحكم','en'=>'Dashboard'][$panelLang] ?? 'Dashboard' ?></h1>
+        <!-- Stats Bar -->
+        <?php $devCounts = $pagedDevices['counts']; ?>
+        <div class="stats-grid">
+            <a class="stat-card card-3d" href="?tab=playlists&amp;status=active#accounts">
+                <div class="stat-icon">📺</div>
+                <div>
+                    <div class="stat-label"><?= panelText('Appareils Actifs') ?></div>
+                    <div class="stat-value"><?= $devCounts['active'] ?> <span style="font-size:13px; color:var(--muted); font-weight:600;">/ <?= $devCounts['all'] ?></span></div>
+                </div>
+            </a>
+            <a class="stat-card card-3d" href="?tab=playlists&amp;status=attention#accounts">
+                <div class="stat-icon">⚠️</div>
+                <div>
+                    <div class="stat-label"><?= panelText('Expirés & Bloqués') ?></div>
+                    <div class="stat-value" style="color: <?= ($devCounts['expired'] + $devCounts['blocked']) > 0 ? '#f87171' : '#34d399' ?>;">
+                        <?= $devCounts['expired'] + $devCounts['blocked'] ?>
+                    </div>
+                </div>
+            </a>
+            <div class="stat-card card-3d">
+                <div class="stat-icon">📑</div>
+                <div>
+                    <div class="stat-label"><?= panelText('Playlists Liées') ?></div>
+                    <div class="stat-value"><?= $playlistCount ?></div>
+                </div>
+            </div>
+            <?php if ($role === 'admin'): ?>
+                <a class="stat-card card-3d" href="?tab=resellers">
+                    <div class="stat-icon">👥</div>
+                    <div>
+                        <div class="stat-label"><?= panelText('Revendeurs') ?></div>
+                        <div class="stat-value"><?= count($resellersList) ?></div>
+                    </div>
+                </a>
+                <a class="stat-card card-3d" href="?tab=playlists&amp;status=deleted#accounts">
+                    <div class="stat-icon">🗑️</div>
+                    <div>
+                        <div class="stat-label"><?= panelText('Supprimés') ?></div>
+                        <div class="stat-value" style="color:#94a3b8;"><?= $devCounts['deleted'] ?></div>
+                    </div>
+                </a>
+            <?php else: ?>
+                <div class="stat-card card-3d">
+                    <div class="stat-icon">💎</div>
+                    <div>
+                        <div class="stat-label"><?= panelText('Mes Crédits') ?></div>
+                        <div class="stat-value"><?= (int)($_SESSION['reseller_credits'] ?? 0) ?></div>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <?php endif; ?>
+
 
         <?php if ($role === 'admin') require __DIR__ . '/admin-activations.php'; ?>
-        <?php if ($activeTab === 'tracking' && $role === 'admin'): ?>
+        <?php if ($activeTab === 'blog' && $role === 'admin'): ?>
+            <?php require __DIR__.'/admin-blog.php'; ?>
+        <?php elseif ($activeTab === 'tracking' && $role === 'admin'): ?>
             <?php require __DIR__ . '/admin-tracking.php'; ?>
         <?php elseif ($activeTab === 'playlists'): ?>
             <?php
@@ -2313,7 +2331,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
             ?>
 
             <!-- Modern CRM Client & Playlist Management Panel -->
-            <div class="crm-panel">
+            <div class="crm-panel" id="accounts">
                 <!-- Header Toolbar -->
                 <div class="crm-header">
                     <div class="crm-title-wrap">
@@ -2342,6 +2360,7 @@ html[dir=rtl] :is(input[type=url],input[type=number],input[type=email],input[nam
                 </div>
 
                 <!-- Status Filter Pills Bar -->
+                <?php if ($filterStatus === 'attention'): ?><p><?= panelText('Expirés & Bloqués') ?> · <a href="?tab=playlists#accounts"><?= panelText('Tous') ?></a></p><?php endif ?>
                 <div class="crm-filter-pills">
                     <a href="<?= htmlspecialchars($buildFilterUrl(['status' => 'all', 'page' => 1])) ?>" class="filter-pill <?= $filterStatus === 'all' ? 'active' : '' ?>">
                         🌐 <?= panelText('Tous') ?> <span class="filter-pill-count"><?= $cnts['all'] ?></span>
@@ -4284,7 +4303,7 @@ function toggleMobileMenu() {
 
 // 3D Card Interactive Tilt Micro-Engine
 document.addEventListener('DOMContentLoaded', () => {
-    const tiltElements = document.querySelectorAll('.card-3d, .stat-card');
+    const tiltElements = document.querySelectorAll('body:not(.workspace) .card-3d');
     tiltElements.forEach(card => {
         card.addEventListener('mousemove', e => {
             const rect = card.getBoundingClientRect();

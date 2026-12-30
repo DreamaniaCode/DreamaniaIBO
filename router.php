@@ -8,6 +8,16 @@ declare(strict_types=1);
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 
+if ($uri === '/sitemap.xml' || preg_match('~^/blog(?:/[-a-z0-9]+)?/?$~', $uri)) {
+    require __DIR__.'/journal.php';
+    exit;
+}
+
+if (rtrim($uri, '/') === '/windows') {
+    header('Location: /downloads/DreamaniaPlayer-1.3.4-Setup-x64.exe', true, 302);
+    exit;
+}
+
 if (str_starts_with(rawurldecode($uri), '/data/playlists/')) {
     require __DIR__ . '/api.php';
     exit;

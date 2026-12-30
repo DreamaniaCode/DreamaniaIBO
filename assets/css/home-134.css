@@ -1,0 +1,20 @@
+body{background:#080e1c;color:#f4f8ff}
+header{background:#080e1cf5;border-bottom:1px solid #ffffff14}
+header .brand img{width:44px;height:44px;border-radius:12px}
+.brand b{font-size:21px;letter-spacing:-1px}.brand em{font-style:normal;color:#67e8d5}
+.hero{background:radial-gradient(ellipse at 80% 40%,#213367,transparent 55%),#080e1c;box-shadow:none}
+.hero .split{padding-block:clamp(36px,5vw,82px);grid-template-columns:minmax(360px,4fr) minmax(0,5fr)}
+.hero h1{font-size:clamp(48px,5vw,78px);line-height:1.02;letter-spacing:-.055em;margin:18px 0}
+.hero h1 span{color:#74ebdb;-webkit-text-fill-color:currentColor;background:none}
+.hero .lead{font-size:18px;color:#c4cfe4;line-height:1.55;margin:0 0 24px}
+.downloads{display:grid;gap:12px;max-width:460px}
+.platform{display:flex;align-items:center;gap:16px;padding:16px 20px;background:#182740;border:1px solid #354765;border-radius:16px;text-decoration:none;color:white;transition:transform .16s}
+.platform:first-child{background:#72ebdb;color:#062433;border-color:transparent}
+.platform:hover,.platform:focus-visible{transform:translateY(-2px);outline:2px solid white;outline-offset:2px}
+.platform svg{width:26px;fill:currentColor;flex:none}.platform strong{margin-inline-start:auto;font-size:24px}
+.platform b{font-size:17px}.hero .platform small{display:block;margin:4px 0 0;color:inherit;opacity:.85;background:none;padding:0}
+.codeLine{margin-top:16px;color:#becbe1;font-size:14px}.codeLine a{color:#87efe2}
+.pcHelp{margin:0 0 40px;border:1px solid #354765;background:#112036;border-radius:16px;padding:20px}
+.pcHelp summary{font-size:20px;cursor:pointer;font-weight:700}
+@media(max-width:960px){.hero .split{grid-template-columns:minmax(0,1fr)}.downloads{max-width:none}header .links{display:none}}
+@media(max-width:560px){header nav.wrap{gap:10px;justify-content:center;flex-wrap:wrap}.platform{padding:14px;gap:10px}.platform b{font-size:15px}.hero .lead{font-size:16px}.hero h1{font-size:44px}.hero .eyebrow{letter-spacing:1px}}
