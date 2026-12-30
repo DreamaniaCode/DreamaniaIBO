@@ -12,4 +12,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;background:#15253e;
 p{color:#cbd6e8}.cta{display:inline-block;background:#72ebdb;color:#0a2231;padding:12px 20px;border-radius:12px;font-weight:700;margin:20px 0 36px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:16px}
 .cards a{padding:22px;background:#121e34;border:1px solid #263951;border-radius:16px}
-.cards a:hover{border-color:#72ebdb;text-decoration:none}.cards h2{font-size:21px;margin:0}.cards p{font-size:16px;margin:12px 0 0}
+.cards a:hover{border-color:#72ebdb;text-decoration:none}.cards h3{font-size:21px;margin:0}.cards p{font-size:16px;margin:12px 0 0}
+
+figure{margin:0 0 32px}figcaption{font-size:14px;color:#b2c6e6}
+.cover,.cards img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;object-fit:cover}
+.cards img{margin-bottom:16px}.cards h3{line-height:1.35}.cards a{padding:14px 14px 20px}
+.cards h3,.cards p{padding-inline:5px}
+.finder{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.finder label{grid-column:1/-1;font-size:16px}.finder input{font:inherit;color:white;background:#14223a;border:1px solid #657997;border-radius:12px;min-width:0;padding:9px 14px}
+.finder output{min-width:3ch;text-align:center;font-weight:700;color:#72ebdb}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 44px}.jump a{background:#132642;border-radius:8px;padding:6px 12px;font-size:15px}
+section{margin-block:38px;scroll-margin-top:16px}
+[hidden]{display:none!important}

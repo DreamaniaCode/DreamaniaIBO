@@ -298,7 +298,8 @@ figcaption{margin-top:20px}
 <h2><?= $t('Guides pratiques','Player guides','أدلة الاستخدام') ?></h2>
 <div class="grid">
 <?php require_once __DIR__.'/articles.php'; foreach (articleList(false,3,$lang) as $post): ?>
-<article dir="auto"><h3><a href="/blog/<?= $esc($post['slug']) ?>"><?= $esc($post['title']) ?> ↗</a></h3><p><?= $esc($post['summary']) ?></p></article>
+<?php $photo=guideMeta($post['slug'])['image']; ?>
+<article dir="auto"><a href="/blog/<?= $esc($post['slug']) ?>" tabindex="-1" aria-hidden="true"><img width="1360" height="765" loading="lazy" style="width:100%;height:auto;border-radius:10px" src="/assets/img/guides/<?= $photo ?>" alt=""></a><h3><a href="/blog/<?= $esc($post['slug']) ?>"><?= $esc($post['title']) ?> ↗</a></h3><p><?= $esc($post['summary']) ?></p></article>
 <?php endforeach ?>
 </div>
 <a class="btn" style="margin-top:20px" href="/blog<?= $lang==='fr'?'':'?lang='.$lang ?>"><?= $t('Tous les articles','All articles','كل المقالات') ?> →</a>
