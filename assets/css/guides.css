@@ -1,0 +1,15 @@
+body{margin:auto;max-width:980px;padding:24px 22px 80px;background:#080e1c;color:#e9f1ff;font:18px/1.7 system-ui;overflow-wrap:anywhere}
+a{color:#72ebdb;text-decoration:none}a:hover{text-decoration:underline}
+nav,.brand,nav div{display:flex;align-items:center;justify-content:space-between;gap:14px;font-weight:700;flex-wrap:wrap}
+nav{margin-bottom:50px;padding-bottom:20px;border-bottom:1px solid #26334b}
+nav div{font-size:15px}nav [aria-current]{color:white;text-decoration:underline;text-underline-offset:5px}
+h1,h2{line-height:1.22;letter-spacing:-.025em;text-wrap:balance}
+html[lang=ar] :is(h1,h2){letter-spacing:normal;line-height:1.55}
+h1{font-size:clamp(32px,4.2vw,52px);max-width:860px;margin:20px 0}
+.intro{font-size:21px;color:#b2c6e6;max-width:760px;margin-bottom:38px}
+article{max-width:750px}article h2{margin-top:32px;font-size:25px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;background:#15253e;border-radius:12px;font-size:16px}
+p{color:#cbd6e8}.cta{display:inline-block;background:#72ebdb;color:#0a2231;padding:12px 20px;border-radius:12px;font-weight:700;margin:20px 0 36px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:16px}
+.cards a{padding:22px;background:#121e34;border:1px solid #263951;border-radius:16px}
+.cards a:hover{border-color:#72ebdb;text-decoration:none}.cards h2{font-size:21px;margin:0}.cards p{font-size:16px;margin:12px 0 0}

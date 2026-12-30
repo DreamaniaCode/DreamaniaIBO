@@ -16,14 +16,14 @@ $data = $retry ? $_POST : ($edit ?? []);
 <input type="hidden" name="form_type" value="article">
 <input type="hidden" name="original" value="<?= $h($edit['slug'] ?? '') ?>">
 <label>Titre<input required name="title" maxlength="180" value="<?= $h($data['title'] ?? '') ?>"></label>
-<label>Adresse après /blog/ · lettres minuscules, chiffres et tirets<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" <?= $edit?'readonly':'' ?> value="<?= $h($data['slug'] ?? '') ?>"></label>
+<label>Adresse après /blog/ · préfixe en- pour anglais, ar- pour arabe, français par défaut<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" <?= $edit?'readonly':'' ?> value="<?= $h($data['slug'] ?? '') ?>"></label>
 <label>Résumé<textarea required name="summary" rows="3" maxlength="400"><?= $h($data['summary'] ?? '') ?></textarea></label>
-<label>Article · texte simple<textarea required name="body" rows="14" maxlength="60000"><?= $h($data['body'] ?? '') ?></textarea></label>
+<label>Article · commencez un intertitre par ## suivi d’un espace<textarea required name="body" rows="14" maxlength="60000"><?= $h($data['body'] ?? '') ?></textarea></label>
 <div><button class="btn btn-secondary" name="state" value="draft"><?= !empty($edit['published'])?'Retirer du site et garder en brouillon':'Enregistrer en brouillon' ?></button>
 <button class="btn btn-primary" name="state" value="public">Publier sur le site</button></div>
 </form>
 <?php else: foreach (articleList(true) as $item): ?>
-<article><small><?= $item['published']?'Publié':'Brouillon' ?></small><h3><?= $h($item['title']) ?></h3>
+<article><small><?= strtoupper(articleLocale($item['slug'])) ?> · <?= $item['published']?'Publié':'Brouillon' ?></small><h3><?= $h($item['title']) ?></h3>
 <a href="?tab=blog&amp;edit=<?= $h($item['slug']) ?>">Modifier</a>
 <?php if ($item['published']): ?> · <a href="/blog/<?= $h($item['slug']) ?>">Lire</a><?php endif ?></article>
 <?php endforeach; endif ?>

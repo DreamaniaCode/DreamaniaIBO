@@ -3,7 +3,9 @@ declare(strict_types=1);
 require_once __DIR__.'/db.php';
 
 function articleDefaults(): array {
-    return [
+    static $library;
+    if ($library !== null) return $library;
+    return $library = (require __DIR__.'/guide-library.php') + [
         'installer-windows'=>[
             'title'=>'Installer Dreamania Player sur Windows',
             'summary'=>'De l’installation sur PC à votre première chaîne, sans code d’activation.',
@@ -33,7 +35,15 @@ Choisissez M3U pour une adresse de liste ou Xtream pour un serveur avec identifi
     ];
 }
 
-function articleList(bool $admin=false, int $limit=0): array {
+function articleLocale(string $slug): string {
+    return articleDefaults()[$slug]['lang'] ?? (preg_match('/^(ar|en)-/',$slug,$m) ? $m[1] : 'fr');
+}
+
+function articleIndex(string $lang): string {
+    return '/blog'.($lang==='fr' ? '' : '?lang='.$lang);
+}
+
+function articleList(bool $admin=false, int $limit=0, ?string $lang=null): array {
     $rows = [];
     $defaults = articleDefaults();
     $sql = 'SELECT slug,title,summary,published,updated_at FROM player_articles ORDER BY updated_at DESC,slug';
@@ -42,6 +52,7 @@ function articleList(bool $admin=false, int $limit=0): array {
         if ($admin || $row['published']) $rows[] = $row;
     }
     foreach ($defaults as $slug=>$item) $rows[] = $item + ['slug'=>$slug,'published'=>1,'updated_at'=>''];
+    if ($lang!==null) $rows=array_values(array_filter($rows,static fn($r)=>articleLocale($r['slug'])===$lang));
     return $limit ? array_slice($rows,0,$limit) : $rows;
 }
 

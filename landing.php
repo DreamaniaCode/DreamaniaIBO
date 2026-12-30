@@ -222,7 +222,7 @@ figcaption{margin-top:20px}
 <a href="#screenshots"><?= $t('Aperçu','Preview', 'معاينة') ?></a>
 <a href="#setup"><?= $t('Installation','Setup', 'التثبيت') ?></a>
 <a href="#pricing"><?= $t('Tarifs','Pricing', 'الأسعار') ?></a>
-<a href="/blog"><?= $t("Blog","Blog","المدونة") ?></a>
+<a href="/blog<?= $lang==='fr'?'':'?lang='.$lang ?>"><?= $t("Blog","Blog","المدونة") ?></a>
 <a href="#faq"><?= $t('FAQ','FAQ','الأسئلة') ?></a>
 </div>
 <div class="row"><?php languageLinks($lang); ?>
@@ -237,7 +237,7 @@ figcaption{margin-top:20px}
 <h1>Dreamania <span>Player</span></h1>
 <p class="lead"><?= $t('Retrouvez vos chaînes, films et séries sur PC ou télévision avec vos listes M3U et Xtream.', 'Watch your channels, movies and series on PC or TV with your M3U and Xtream playlists.', 'شاهد قنواتك وأفلامك ومسلسلاتك على الكمبيوتر أو التلفاز باستخدام قوائم M3U وXtream.') ?></p>
 <div class="downloads" id="downloads">
-<a href="/downloads/DreamaniaPlayer-1.3.4-Setup-x64.exe" download class="platform">
+<a href="/windows" download class="platform">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3l9-1v9H1zm11-1L23 0v11H12zM1 13h9v9l-9-1zm11 0h11v11l-11-2z"/></svg>
 <span><b><?= $t('Télécharger pour Windows','Download for Windows','تنزيل لنظام Windows') ?></b><small>10 / 11 · x64 · EXE · 1.3.4 · <?= $t('Gratuit','Free','مجاني') ?></small></span><strong>↓</strong></a>
 <a href="/download" class="platform">
@@ -297,11 +297,11 @@ figcaption{margin-top:20px}
 <div class="eyebrow">Blog</div>
 <h2><?= $t('Guides pratiques','Player guides','أدلة الاستخدام') ?></h2>
 <div class="grid">
-<?php require_once __DIR__.'/articles.php'; foreach (articleList(false,3) as $post): ?>
+<?php require_once __DIR__.'/articles.php'; foreach (articleList(false,3,$lang) as $post): ?>
 <article dir="auto"><h3><a href="/blog/<?= $esc($post['slug']) ?>"><?= $esc($post['title']) ?> ↗</a></h3><p><?= $esc($post['summary']) ?></p></article>
 <?php endforeach ?>
 </div>
-<a class="btn" style="margin-top:20px" href="/blog"><?= $t('Tous les articles','All articles','كل المقالات') ?> →</a>
+<a class="btn" style="margin-top:20px" href="/blog<?= $lang==='fr'?'':'?lang='.$lang ?>"><?= $t('Tous les articles','All articles','كل المقالات') ?> →</a>
 </section>
 <section class="wrap" id="faq">
 <h2><?= $t('Questions fréquentes','Frequently asked questions', 'الأسئلة الشائعة') ?></h2>
@@ -315,7 +315,7 @@ figcaption{margin-top:20px}
 </section>
 </main>
 <footer><div class="wrap"><span>© <?= date('Y') ?> Dreamania Player</span>
-<a href="/blog">Blog</a>
+<a href="/blog<?= $lang==='fr'?'':'?lang='.$lang ?>">Blog</a>
 <a href="/sitemap.xml">Sitemap XML</a>
 <a href="/privacy<?= $en ? '' : '?lang='.$lang.'#'.$lang ?>"><?= $t('Confidentialité','Privacy', 'الخصوصية') ?></a>
 <a href="/device.php?lang=<?= $lang ?>"><?= $t('Mon appareil','My device', 'جهازي') ?></a>
